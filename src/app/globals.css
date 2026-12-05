@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+/*
+ * ASTRA NEWS NETWORK — design tokens
+ * Colours are sampled from the official logo (public/brand/astra-logo.png).
+ * Use them through Tailwind utilities, e.g. bg-navy-900, text-flame-600.
+ */
+@theme {
+  /* Midnight navy — headers, dark sections (logo: #142B58, #121229) */
+  --color-navy-50: #eef2f9;
+  --color-navy-100: #d6deee;
+  --color-navy-200: #aebddc;
+  --color-navy-300: #7f95c2;
+  --color-navy-400: #4f6aa0;
+  --color-navy-500: #2f4a82;
+  --color-navy-600: #213a6c;
+  --color-navy-700: #1a3060;
+  --color-navy-800: #142b58;
+  --color-navy-900: #0f1a3a;
+  --color-navy-950: #090f24;
+
+  /* Deep black — cinematic surfaces (logo: #121229, #1A040A) */
+  --color-ink: #0a0b14;
+  --color-ink-soft: #121229;
+
+  /* Electric blue — links, focus, info (logo swoosh) */
+  --color-electric-300: #8fb4ff;
+  --color-electric-400: #5b8dff;
+  --color-electric-500: #2f6bff;
+  --color-electric-600: #1f55e0;
+  --color-electric-700: #1842b0;
+
+  /* Fiery red — primary brand action, breaking news (logo: #D72909, #B30903) */
+  --color-flame-50: #fff1ee;
+  --color-flame-100: #ffdcd5;
+  --color-flame-400: #f0553a;
+  --color-flame-500: #e2361a;
+  --color-flame-600: #d72909;
+  --color-flame-700: #b30903;
+  --color-flame-800: #8c0a05;
+
+  /* Orange & gold — highlights, accents on dark (logo: #F06411, #EAA240, #FCE282) */
+  --color-blaze-400: #ff8a3d;
+  --color-blaze-500: #f06411;
+  --color-blaze-600: #c94f0a;
+  --color-gold-400: #eaa240;
+  --color-gold-200: #fce282;
+
+  /* Metallic silver — borders, muted text, surfaces (logo: #D9DBD8, #647E9D) */
+  --color-silver-50: #f6f7f9;
+  --color-silver-100: #eceef2;
+  --color-silver-200: #d9dbd8;
+  --color-silver-300: #c3c9d3;
+  --color-silver-400: #8f9bb0;
+  --color-silver-500: #647e9d;
+  --color-silver-600: #4c5f78;
+  --color-silver-700: #36445a;
+
+  /* Editorial surfaces */
+  --color-paper: #ffffff;
+  --color-paper-warm: #faf9f6;
+
+  /* Typography: font variables are injected by next/font in [lang]/layout.tsx */
+  --font-sans: var(--font-mukta), var(--font-inter), system-ui, sans-serif;
+  --font-hindi: var(--font-mukta), "Nirmala UI", "Mangal", sans-serif;
+  --font-english: var(--font-inter), var(--font-mukta), system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), var(--font-mukta), Georgia, serif;
+
+  --container-site: 80rem; /* 1280px content width */
+
+  /* Breaking-news ticker: the track holds the list twice and slides by half. */
+  --animate-ticker: ticker 45s linear infinite;
+  @keyframes ticker {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Language-aware type: body copy follows the nearest lang attribute,
+     so a Hindi card inside an English page still renders in Mukta. */
+  /* Set only where a lang attribute is declared, so children inherit it and
+     a headline's own leading (e.g. text-4xl) is not overridden on its links.
+     Devanagari needs extra leading so matras (ि ी ु ू) are never clipped. */
+  [lang|="hi"] {
+    font-family: var(--font-hindi);
+    line-height: 1.7;
+  }
+  [lang|="en"] {
+    font-family: var(--font-english);
+    line-height: 1.6;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-electric-500);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: var(--color-flame-600);
+    color: #fff;
+  }
+}
+
+@layer components {
+  /* Headlines: bold Mukta for Hindi, Source Serif for English. */
+  .font-headline {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* --tw-leading is what Tailwind's text-* size utilities read for line-height,
+     so headline leading survives classes like text-4xl. */
+  .font-headline:lang(hi) {
+    font-family: var(--font-hindi);
+    --tw-leading: 1.35;
+    line-height: 1.35;
+  }
+  .font-headline:lang(en) {
+    font-family: var(--font-serif);
+    --tw-leading: 1.2;
+    line-height: 1.2;
+  }
+
+  /* Signature brand stripe: electric blue → fiery red → orange, as in the logo swoosh. */
+  .brand-stripe {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-electric-500) 0%,
+      var(--color-flame-600) 50%,
+      var(--color-blaze-500) 80%,
+      var(--color-gold-400) 100%
+    );
+  }
+
+  .brand-text-gradient {
+    background-image: linear-gradient(90deg, var(--color-flame-600), var(--color-blaze-500));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Cinematic dark surface used for hero, video and footer sections. */
+  .surface-cinematic {
+    background-color: var(--color-navy-950);
+    background-image:
+      radial-gradient(60rem 30rem at 85% 0%, rgb(215 41 9 / 0.28), transparent 60%),
+      radial-gradient(50rem 30rem at 0% 100%, rgb(47 107 255 / 0.22), transparent 60%);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
