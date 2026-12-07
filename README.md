@@ -2,7 +2,7 @@
 
 Bilingual (Hindi-first) digital news platform. Built step by step — see the roadmap in the project brief.
 
-**Status:** Step 1 — Design system ✅ · Step 2 — Homepage ✅
+**Status:** Step 1 — Design system ✅ · Step 2 — Homepage ✅ · Step 3 — News pages ✅
 
 ## Run locally
 
@@ -31,6 +31,9 @@ src/
     [lang]/
       layout.tsx            root layout: fonts, header, footer
       page.tsx              homepage (Step 2)
+      latest/               all news, newest first, ?page=N
+      [category]/           category pages (/politics, /en/sports …)
+      news/[slug]/          article page: text + any number of photos/videos
       design-system/        Step 1 component showcase (noindex)
       not-found.tsx         branded 404
       [...rest]/            sends unbuilt URLs to the 404
@@ -42,15 +45,19 @@ src/
     ads/AdSlot.tsx          fixed-size ad placements (house ad until ads are booked)
     layout/                 Header, MainNav, MobileMenu, LanguageSwitch, Footer, TodayDate
     ui/                     Button, Badge, Container, SectionHeading
-    news/NewsCard.tsx       featured / standard / horizontal / compact / text-only
+    news/                   NewsCard, Breadcrumbs, Pagination, ListingHeader, ArticleListing, NewsSidebar
+    article/                ArticleBody, ArticleMedia, PhotoGallery (+viewer), VideoPlayer, ShareButtons
   lib/
     i18n/                   locales, URL helpers, interface dictionaries (hi, en)
     navigation.ts           site sections
     site.ts                 site settings (social links etc. → DB in Step 5)
     format.ts               IST date formatting
     data/home.ts            homepage data access (demo now → Supabase in Step 5)
+    data/news.ts            articles, lists, related, trending (demo now → Supabase in Step 5)
+    routes.ts               known sections/categories (proxy returns real 404 for others)
+    video.ts                YouTube link helpers
     mock/                   demo content for previews only (removed in Step 5)
-  types/                    card data shapes (news, video, short, gallery)
+  types/                    article model (media items + body blocks), card shapes
 public/brand/               astra-logo.png (trimmed), astra-logo-original.png, astra-logo-cinematic.jpg
 ```
 

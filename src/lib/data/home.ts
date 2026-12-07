@@ -1,18 +1,7 @@
 import "server-only";
+import { categoryName, getAllCards } from "@/lib/data/news";
 import type { Locale } from "@/lib/i18n/config";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import {
-  articles,
-  breakingItems,
-  galleries,
-  reporterName,
-  shorts,
-  trendingSlugs,
-  videos,
-  type DemoArticle,
-  type Tx,
-} from "@/lib/mock/home-data";
-import { primaryNav } from "@/lib/navigation";
+import { breakingItems, galleries, shorts, trendingSlugs, videos, type Tx } from "@/lib/mock/home-data";
 import type { BreakingItem, GalleryCardData, ShortCardData, VideoCardData } from "@/types/media";
 import type { NewsCardData } from "@/types/news";
 
@@ -22,8 +11,9 @@ import type { NewsCardData } from "@/types/news";
  * Returns content in the reader's language. Every item is resolved on its own:
  * if an English version exists the English page shows it; if not, the item
  * falls back to Hindi (and its card renders with Hindi typography and links).
+ * Article cards come from src/lib/data/news.ts, so counts and images always
+ * match the article pages.
  *
- * Step 2: reads demo content from src/lib/mock.
  * Step 5: the same function signature will query Supabase, so pages won't change.
  */
 
@@ -33,38 +23,15 @@ function pick(tx: Tx, locale: Locale): { text: string; lang: Locale } {
   return { text: tx.hi, lang: "hi" };
 }
 
-/** Category label in the given language, from the interface dictionary. */
 function category(slug: string, lang: Locale) {
-  const item = primaryNav.find((i) => i.href === `/${slug}`);
-  return { slug, name: item ? getDictionary(lang).nav[item.key] : slug };
-}
-
-function toCard(a: DemoArticle, locale: Locale): NewsCardData {
-  const { text: title, lang } = pick(a.title, locale);
-  const excerpt = a.excerpt ? (lang === "en" ? a.excerpt.en : a.excerpt.hi) : undefined;
-  return {
-    slug: a.slug,
-    lang,
-    title,
-    excerpt,
-    category: category(a.category, lang),
-    image: a.image
-      ? { src: a.image, alt: lang === "en" ? `${title} (demo image)` : `${title} (डेमो चित्र)` }
-      : undefined,
-    publishedAt: a.publishedAt,
-    reporter: lang === "en" ? reporterName.en : reporterName.hi,
-    media: a.media,
-    flags: a.flags,
-  };
+  return { slug, name: categoryName(slug, lang) };
 }
 
 export async function getHomepageData(locale: Locale) {
-  const cards = articles.map((a) => toCard(a, locale));
-
-  const byDate = [...cards].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const byDate = await getAllCards(locale);
   const withImage = byDate.filter((a) => a.image);
   const inCategory = (slug: string) => byDate.filter((a) => a.category.slug === slug);
-  const bySlug = new Map(cards.map((a) => [a.slug, a]));
+  const bySlug = new Map(byDate.map((a) => [a.slug, a]));
 
   // Lead story = latest breaking article with a photo; then 3 top stories from other sections.
   const featured = withImage.find((a) => a.flags?.breaking) ?? withImage[0];

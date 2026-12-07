@@ -13,7 +13,7 @@ const img = (seed: string, alt: string) => ({
 
 export const demoArticles: NewsCardData[] = [
   {
-    slug: "demo-bhopal-metro-trial",
+    slug: "mp-bhopal-metro",
     lang: "hi",
     title: "भोपाल मेट्रो का दूसरा चरण: नए रूट पर ट्रायल रन शुरू, यात्रियों को जल्द मिलेगी सुविधा",
     excerpt:
@@ -26,7 +26,7 @@ export const demoArticles: NewsCardData[] = [
     flags: { breaking: true },
   },
   {
-    slug: "demo-assembly-session",
+    slug: "politics-winter-session",
     lang: "hi",
     title: "विधानसभा के शीतकालीन सत्र में किसानों के मुद्दे पर तीखी बहस",
     excerpt: "विपक्ष ने समर्थन मूल्य और सिंचाई परियोजनाओं को लेकर सरकार से जवाब माँगा।",
@@ -37,7 +37,7 @@ export const demoArticles: NewsCardData[] = [
     media: { images: 1, videos: 1 },
   },
   {
-    slug: "demo-indore-cricket",
+    slug: "sports-indore-match",
     lang: "hi",
     title: "इंदौर में होगा अंतरराष्ट्रीय मुकाबला, होल्कर स्टेडियम में तैयारियाँ तेज़",
     category: { slug: "sports", name: "खेल" },
@@ -47,7 +47,7 @@ export const demoArticles: NewsCardData[] = [
     flags: { exclusive: true },
   },
   {
-    slug: "demo-startup-funding",
+    slug: "business-startups",
     lang: "en",
     title: "Madhya Pradesh startups draw record funding as tier-2 cities rise",
     excerpt:
@@ -59,7 +59,7 @@ export const demoArticles: NewsCardData[] = [
     media: { images: 2 },
   },
   {
-    slug: "demo-weather-alert",
+    slug: "local-cold-wave",
     lang: "hi",
     title: "मौसम विभाग का अलर्ट: अगले 48 घंटों में कई ज़िलों में शीतलहर की संभावना",
     excerpt:
@@ -69,7 +69,7 @@ export const demoArticles: NewsCardData[] = [
     reporter: "अस्त्र संवाददाता",
   },
   {
-    slug: "demo-board-exams",
+    slug: "edu-board-exams",
     lang: "hi",
     title: "बोर्ड परीक्षा की समय-सारणी जारी, फरवरी के दूसरे सप्ताह से शुरू होंगी परीक्षाएँ",
     category: { slug: "education", name: "शिक्षा" },

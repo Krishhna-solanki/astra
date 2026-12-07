@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
       // Placeholder photos for the Step 1–4 previews only.
       // Replaced by Cloudinary (res.cloudinary.com) in Step 6.
       new URL("https://picsum.photos/seed/**"),
+      // Thumbnails for embedded YouTube videos (loaded only as images).
+      new URL("https://i.ytimg.com/vi/**"),
     ],
   },
   turbopack: {
