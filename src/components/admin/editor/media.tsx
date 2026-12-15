@@ -1,11 +1,13 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Film, ImagePlus, Library, Play, Star, Trash2, Upload } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { youTubeId, youTubeThumbnail } from "@/lib/video";
 import type { AdminDict } from "@/lib/admin/i18n";
+import { ACCEPT, cldUrl, videoPoster, type UploadErrorCode, type UploadKind } from "@/lib/media/cloudinary";
+import { UploadError, uploadFile, uploadStatus, type UploadedMedia } from "@/lib/media/upload";
 import type { LibraryMedia } from "@/types/admin";
 import type { MediaItem } from "@/types/article";
 import { useT } from "../i18n";
@@ -15,7 +17,9 @@ import { Input, Modal } from "../ui";
 
 export function MediaThumb({ item, className }: { item: Pick<MediaItem, "type" | "source" | "url" | "thumbnail">; className?: string }) {
   const yt = item.source === "youtube" ? youTubeId(item.url) : null;
-  const src = item.type === "image" ? item.url : (item.thumbnail ?? (yt ? youTubeThumbnail(yt) : undefined));
+  // Cloudinary files: fetch a small, compressed copy for thumbnails.
+  const src =
+    item.type === "image" ? cldUrl(item.url, { width: 480 }) : (videoPoster(item.url, 480) ?? item.thumbnail ?? (yt ? youTubeThumbnail(yt) : undefined));
   return (
     <div className={cn("relative overflow-hidden rounded bg-ink", className)}>
       {src ? (
@@ -74,6 +78,108 @@ export async function resolveMediaUrl(raw: string, t: AdminDict): Promise<Resolv
   if (VIDEO_EXT.test(url.pathname)) return { type: "video", source: "upload", url: value };
   if (await loadImage(value)) return { type: "image", source: "upload", url: value };
   return { error: t.media.errNotMedia };
+}
+
+/* ---------- Upload a file from phone/computer to Cloudinary ---------- */
+
+export function uploadErrorText(t: AdminDict, err: unknown) {
+  const E = t.media.uploadErrors;
+  if (err instanceof UploadError) {
+    if (err.code === "too_large") return E.too_large(err.detail ?? "");
+    return E[err.code] ?? E.upload_failed;
+  }
+  return E.upload_failed;
+}
+
+/** Status of the upload service for this user: undefined while checking, null when ready. */
+function useUploadStatus() {
+  const [status, setStatus] = useState<UploadErrorCode | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void uploadStatus().then((s) => live && setStatus(s));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return status;
+}
+
+export function UploadButton({
+  onUploaded,
+  only,
+  label,
+  disabled,
+}: {
+  onUploaded: (media: UploadedMedia, file: File) => void | Promise<void>;
+  only?: UploadKind;
+  label?: string;
+  disabled?: boolean;
+}) {
+  const uid = useId();
+  const { t } = useT();
+  const M = t.media;
+  const status = useUploadStatus();
+  const input = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const off = status !== null;
+  const accept = (only ? ACCEPT[only] : [...ACCEPT.image, ...ACCEPT.video]).join(",");
+
+  const pick = async (file: File) => {
+    setError("");
+    setProgress(0);
+    try {
+      const media = await uploadFile(file, setProgress, only);
+      await onUploaded(media, file);
+    } catch (err) {
+      setError(uploadErrorText(t, err));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <input
+        ref={input}
+        id={`${uid}-file`}
+        type="file"
+        className="sr-only"
+        accept={accept}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void pick(file);
+        }}
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={disabled || off || progress !== null}
+        onClick={() => input.current?.click()}
+        aria-describedby={off && status ? `${uid}-why` : undefined}
+      >
+        <Upload aria-hidden="true" /> {progress !== null ? M.uploading(progress) : (label ?? M.upload)}
+      </Button>
+      {progress !== null && (
+        <div className="h-1.5 overflow-hidden rounded bg-silver-200" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={M.uploading(progress)}>
+          <div className="h-full bg-electric-500 transition-[width]" style={{ width: `${progress}%` }} />
+        </div>
+      )}
+      {off && status && (
+        <p id={`${uid}-why`} className="text-xs text-silver-600">
+          {M.uploadErrors[status]}
+        </p>
+      )}
+      {error && (
+        <p className="text-xs font-semibold text-flame-700" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /* ---------- Media manager for one article ---------- */
@@ -230,13 +336,11 @@ export function MediaManager({
             <Button size="sm" variant="outline" onClick={() => setLibraryOpen(true)} disabled={library.length === 0}>
               <Library aria-hidden="true" /> {M.fromLibrary}
             </Button>
-            <Button size="sm" variant="outline" disabled title={M.uploadLater}>
-              <Upload aria-hidden="true" /> {M.upload}
-            </Button>
           </div>
-          <p className="mt-2 text-xs text-silver-600">
-            {M.uploadLater}
-          </p>
+          <div className="mt-2 max-w-md">
+            <UploadButton onUploaded={(m) => add({ type: m.type, source: m.source, url: m.url, thumbnail: m.thumbnail })} />
+          </div>
+          <p className="mt-2 text-xs text-silver-600">{M.uploadLimits}</p>
         </div>
       )}
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, Ban, CheckCircle2, CreditCard, FileText, RotateCcw, XCircle } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, CreditCard, ExternalLink, FileText, RotateCcw, Trash2, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { can, canManageUser, subscriptionActive } from "@/lib/admin/permissions";
-import { backend } from "@/lib/admin/store";
-import type { Role } from "@/types/admin";
+import { backend, isDemo, supabaseBackend } from "@/lib/admin/store";
+import type { Role, Verification } from "@/types/admin";
 import { ArticleStatusPill, SubscriptionPill, UserStatusPill, VerificationPill, StoryTitle, userName } from "../common";
 import { useT } from "../i18n";
 import { RequirePermission, useNow } from "../session";
@@ -14,6 +14,100 @@ import { Avatar, EmptyState, Field, Modal, Notice, Panel, Select, Textarea, run 
 import { RecordPaymentModal } from "./RecordPayment";
 
 const ROLES: Role[] = ["reporter", "editor", "admin", "super_admin"];
+
+const isStoredPath = (p?: string): p is string => !!p && p.includes("/");
+
+/** One private ID file, shown through a short-lived signed link. */
+function IdFilePreview({ label, path }: { label: string; path: string }) {
+  const { t } = useT();
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    supabaseBackend.idFileUrl(path).then(
+      (u) => live && setUrl(u),
+      () => live && setUrl(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  const pdf = /\.pdf$/i.test(path);
+  return (
+    <figure className="flex flex-col gap-1.5">
+      <figcaption className="text-sm font-semibold text-silver-700">{label}</figcaption>
+      {url === undefined ? (
+        <div className="aspect-[4/3] animate-pulse rounded-md bg-silver-100" aria-hidden="true" />
+      ) : url === null ? (
+        <p className="rounded-md bg-silver-50 p-3 text-sm text-silver-600">{t.users.fileMissing}</p>
+      ) : (
+        <>
+          {pdf ? (
+            <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-silver-50 ring-1 ring-silver-200">
+              <FileText className="size-10 text-silver-500" aria-hidden="true" />
+            </div>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- private signed link, not for the image optimizer
+            <img src={url} alt={label} className="aspect-[4/3] w-full rounded-md bg-silver-50 object-contain ring-1 ring-silver-200" />
+          )}
+          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-electric-600 underline">
+            <ExternalLink className="size-3.5" aria-hidden="true" /> {t.users.openFile}
+          </a>
+        </>
+      )}
+    </figure>
+  );
+}
+
+/** ID document + selfie from private storage, and removing them after the decision. */
+function IdFiles({ userId, v, canRemove }: { userId: string; v: Verification; canRemove: boolean }) {
+  const { t } = useT();
+  const U = t.users;
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const decided = v.status === "approved" || v.status === "rejected";
+  const paths = [v.docFileName, v.selfieFileName].filter(isStoredPath);
+
+  if (!paths.length) {
+    if (decided && !v.docFileName && !v.selfieFileName) return <Notice className="mt-4">{U.filesCleared}</Notice>;
+    return null;
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {isStoredPath(v.docFileName) && <IdFilePreview label={U.idDoc} path={v.docFileName} />}
+        {isStoredPath(v.selfieFileName) && <IdFilePreview label={U.selfie} path={v.selfieFileName} />}
+      </div>
+      <p className="text-xs text-silver-600">{U.linkNote}</p>
+      {canRemove && decided && (
+        <div>
+          <Button variant="outline" size="sm" className="text-flame-700" onClick={() => setConfirm(true)}>
+            <Trash2 aria-hidden="true" /> {U.removeFiles}
+          </Button>
+        </div>
+      )}
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={U.removeFilesTitle}>
+        <p className="text-silver-700">{U.removeFilesBody}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setConfirm(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const ok = await run(() => supabaseBackend.clearIdFiles(userId, paths), U.filesRemovedToast);
+              setBusy(false);
+              if (ok) setConfirm(false);
+            }}
+          >
+            {U.removeFiles}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
 
 export function UserDetailScreen({ id }: { id: string }) {
   const uid = useId();
@@ -91,14 +185,18 @@ export function UserDetailScreen({ id }: { id: string }) {
                       <dd className="font-english tracking-widest" lang="en">
                         ••••{v.docLast4}
                       </dd>
-                      <dt className="text-silver-600">{U.files}</dt>
-                      <dd className="flex flex-col gap-1">
-                        {[v.docFileName, v.selfieFileName].filter(Boolean).map((f) => (
-                          <span key={f} className="inline-flex items-center gap-1.5">
-                            <FileText className="size-4 text-silver-500" aria-hidden="true" /> {f}
-                          </span>
-                        ))}
-                      </dd>
+                      {isDemo && (
+                        <>
+                          <dt className="text-silver-600">{U.files}</dt>
+                          <dd className="flex flex-col gap-1">
+                            {[v.docFileName, v.selfieFileName].filter(Boolean).map((f) => (
+                              <span key={f} className="inline-flex items-center gap-1.5">
+                                <FileText className="size-4 text-silver-500" aria-hidden="true" /> {f}
+                              </span>
+                            ))}
+                          </dd>
+                        </>
+                      )}
                       <dt className="text-silver-600">{U.submitted}</dt>
                       <dd>{fmtDateTime(v.submittedAt)}</dd>
                       {v.reviewedAt && (
@@ -111,9 +209,13 @@ export function UserDetailScreen({ id }: { id: string }) {
                         </>
                       )}
                     </dl>
-                    <Notice tone="warn" className="mt-4">
-                      {U.filesLater}
-                    </Notice>
+                    {isDemo ? (
+                      <Notice tone="warn" className="mt-4">
+                        {U.filesLater}
+                      </Notice>
+                    ) : (
+                      <IdFiles userId={user.id} v={v} canRemove={can(actor, "users.verify") && manage} />
+                    )}
                     {can(actor, "users.verify") && manage && v.status !== "approved" && (
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button onClick={() => setReview("approve")}>

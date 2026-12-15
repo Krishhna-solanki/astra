@@ -26,6 +26,17 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on sequences to anon, authenticated;
   alter default privileges in schema public grant execute on functions to anon, authenticated;
+  -- Supabase Storage stand-in (bucket list, objects with RLS, folder helper)
+  create schema storage;
+  grant usage on schema storage to anon, authenticated;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text,
+    owner uuid default auth.uid(), unique (bucket_id, name));
+  alter table storage.objects enable row level security;
+  grant all on storage.objects to anon, authenticated;
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant execute on function storage.foldername(text) to anon, authenticated;
 `);
 for (const f of readdirSync(join(root, "migrations")).sort()) {
   await db.exec(readFileSync(join(root, "migrations", f), "utf8"));
@@ -167,6 +178,48 @@ ok(logEditor.rows[0].n === 0 && logSuper.rows[0].n >= 10, `activity log visible 
 const people = await as(editorId, `select count(*)::int n from people`);
 ok(people.rows[0].n === 4, "bylines (names) visible to signed-in staff");
 await expectError(as(null, `select * from people`), "permission denied", "bylines not exposed to anonymous");
+
+console.log("9. Card verification (QR)");
+const code = (await as(repId, `select card_code from profiles where id = $1`, [repId])).rows[0].card_code;
+ok(/^[a-f0-9]{20}$/.test(code ?? ""), "card got a random verification code with its first payment");
+let vc = await as(null, `select * from verify_card($1)`, [code]);
+ok(vc.rows[0]?.status === "suspended" && vc.rows[0].card_no === card.rows[0].card_no, "public check shows a suspended card as suspended");
+await as(superId, `select set_user_status($1, 'active')`, [repId]);
+vc = await as(null, `select * from verify_card($1)`, [code]);
+ok(vc.rows[0]?.status === "valid" && vc.rows[0].name === "रवि पटेल" && !("email" in vc.rows[0]), "public check: valid, shows only card details");
+vc = await as(null, `select * from verify_card($1)`, [card.rows[0].card_no]);
+ok(vc.rows.length === 0, "card number alone does not open the check (needs the QR code)");
+vc = await as(null, `select * from verify_card('0000000000aaaaaaaaaa')`);
+ok(vc.rows.length === 0, "unknown code → no card");
+const anonCodes = await as(null, `select card_code from profiles`);
+ok(anonCodes.rows.length === 0, "anonymous cannot read codes from profiles (RLS: 0 rows)");
+
+console.log("10. Private ID files");
+const rep3Id = await signUp("rep3@example.com", "Rep Three");
+const put = (uid, path) => as(uid, `insert into storage.objects (bucket_id, name) values ('id-docs', $1)`, [path]);
+await put(rep3Id, `${rep3Id}/doc-1.png`);
+await put(rep3Id, `${rep3Id}/selfie-1.png`);
+ok(true, "new reporter uploads ID files into own folder");
+await expectError(put(rep3Id, `${rep2Id}/doc-x.png`), "row-level security", "cannot upload into someone else's folder");
+await put(rep2Id, `${rep2Id}/doc-2.png`);
+const seen3 = await as(rep3Id, `select count(*)::int n from storage.objects`);
+ok(seen3.rows[0].n === 2, "reporter sees only own ID files");
+const seenSuper = await as(superId, `select count(*)::int n from storage.objects`);
+const seenEditor = await as(editorId, `select count(*)::int n from storage.objects`);
+ok(seenSuper.rows[0].n === 3 && seenEditor.rows[0].n === 0, "super admin can open ID files, editor cannot");
+await expectError(as(rep3Id, `select complete_registration('Rep Three','', 'भोपाल','भोपाल','', 'voter_id','AB12',$1,$2)`, [`${rep2Id}/doc-2.png`, `${rep3Id}/selfie-1.png`]),
+  "ASTRA:invalid_input", "registration cannot point at another user's file");
+await as(rep3Id, `select complete_registration('Rep Three','', 'भोपाल','भोपाल','', 'voter_id','AB12',$1,$2)`, [`${rep3Id}/doc-1.png`, `${rep3Id}/selfie-1.png`]);
+await expectError(put(rep3Id, `${rep3Id}/doc-late.png`), "row-level security", "no more uploads once submitted for review");
+const delRep = await as(rep3Id, `delete from storage.objects where name like $1`, [`${rep3Id}/%`]);
+ok(delRep.affectedRows === 0, "reporter cannot delete ID files");
+await expectError(as(superId, `select clear_id_files($1)`, [rep3Id]), "ASTRA:wrong_status", "files kept until a decision is made");
+await as(superId, `select review_verification($1, true, '')`, [rep3Id]);
+await expectError(as(editorId, `select clear_id_files($1)`, [rep3Id]), "ASTRA:forbidden", "editor cannot remove ID files");
+const delSuper = await as(superId, `delete from storage.objects where name like $1`, [`${rep3Id}/%`]);
+await as(superId, `select clear_id_files($1)`, [rep3Id]);
+const v3 = await as(superId, `select doc_file_name, selfie_file_name, doc_last4 from verifications where user_id = $1`, [rep3Id]);
+ok(delSuper.affectedRows === 2 && v3.rows[0].doc_file_name === null && v3.rows[0].doc_last4 === "AB12", "after approval: files deleted, last-4 kept");
 
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

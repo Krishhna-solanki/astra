@@ -14,6 +14,11 @@ export function formatDateTime(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
+/** "4 दिसं॰ 2026" — date only. */
+export function formatDate(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], { day: "numeric", month: "short", year: "numeric", timeZone: TIME_ZONE }).format(new Date(iso));
+}
+
 /** "गुरुवार, 4 दिसंबर 2026" — used in the header date line. */
 export function formatLongDate(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale[locale], {

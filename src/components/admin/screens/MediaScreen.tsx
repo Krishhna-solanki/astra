@@ -1,18 +1,17 @@
 "use client";
 
-import { Copy, ImagePlus, Trash2, Upload } from "lucide-react";
+import { Copy, ImagePlus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { backend } from "@/lib/admin/store";
 import { cn } from "@/lib/utils";
 import type { LibraryMedia } from "@/types/admin";
 import { userName } from "../common";
-import { MediaThumb, resolveMediaUrl } from "../editor/media";
+import { MediaThumb, UploadButton, resolveMediaUrl } from "../editor/media";
 import { useT } from "../i18n";
 import { RequirePermission } from "../session";
-import { EmptyState, Field, Input, Modal, Notice, PageHeader, Panel, run, toast } from "../ui";
+import { EmptyState, Field, Input, Modal, PageHeader, Panel, run, toast } from "../ui";
 
-const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"];
 
 export function MediaScreen() {
   const uid = useId();
@@ -24,7 +23,7 @@ export function MediaScreen() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "image" | "video">("all");
   const [removing, setRemoving] = useState<LibraryMedia | null>(null);
-  const [localPick, setLocalPick] = useState<{ name: string; size: number; type: string } | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
 
   const add = async () => {
     setError("");
@@ -135,35 +134,19 @@ export function MediaScreen() {
                 </Panel>
 
                 <Panel title={M.upload}>
-                  <label
-                    htmlFor={`${uid}-file`}
-                    className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed border-silver-300 px-4 py-6 text-center text-sm hover:border-navy-700"
-                  >
-                    <Upload className="size-7 text-silver-500" aria-hidden="true" />
-                    <span className="font-semibold text-navy-900">{localPick ? localPick.name : t.register.chooseFile}</span>
-                    <span className="text-silver-600">
-                      {localPick ? `${(localPick.size / 1048576).toFixed(1)} MB · ${M.fileValid}` : M.uploadTypes}
-                    </span>
-                  </label>
-                  <input
-                    id={`${uid}-file`}
-                    type="file"
-                    className="sr-only"
-                    accept={UPLOAD_TYPES.join(",")}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!f) return;
-                      if (!UPLOAD_TYPES.includes(f.type)) {
-                        setLocalPick(null);
-                        return toast(t.register.errFileType, "bad");
-                      }
-                      setLocalPick({ name: f.name, size: f.size, type: f.type });
-                    }}
-                  />
-                  <Notice tone="warn" className="mt-3">
-                    {M.uploadNotice}
-                  </Notice>
+                  <div className="flex flex-col gap-3">
+                    <Field label={M.uploadName} htmlFor={`${uid}-upname`}>
+                      <Input id={`${uid}-upname`} value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)} maxLength={120} placeholder={M.namePlaceholder} />
+                    </Field>
+                    <UploadButton
+                      label={M.uploadCta}
+                      onUploaded={async (m, file) => {
+                        const name = (uploadTitle.trim() || file.name.replace(/\.[^.]+$/, "")).slice(0, 120);
+                        if (await run(() => backend.addLibraryMedia({ type: m.type, source: m.source, url: m.url, title: name }), M.uploaded)) setUploadTitle("");
+                      }}
+                    />
+                    <p className="text-xs text-silver-600">{M.uploadLimits}</p>
+                  </div>
                 </Panel>
               </div>
             </div>

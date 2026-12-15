@@ -19,6 +19,7 @@ const DOC_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const IMG_MIME = ["image/jpeg", "image/png", "image/webp"];
 
 interface PickedFile {
+  file: File;
   name: string;
   type: string;
   size: number;
@@ -90,6 +91,7 @@ function FilePick({
           if (!accept.includes(file.type)) return replace(null, t.register.errFileType);
           if (file.size > MAX_BYTES) return replace(null, t.register.errFileSize);
           replace({
+            file,
             name: file.name,
             type: file.type,
             size: file.size,
@@ -183,6 +185,12 @@ export function RegisterScreen() {
     selfieFileName: selfie!.name,
   });
 
+  /** Database mode: ID files go to private storage first, then the form is saved with their paths. */
+  async function saveWithFiles() {
+    const paths = await supabaseBackend.uploadIdFiles(doc!.file, selfie!.file);
+    await supabaseBackend.completeRegistration({ ...input(), docFileName: paths.doc, selfieFileName: paths.selfie });
+  }
+
   async function finish(save: () => Promise<void>) {
     setBusy(true);
     const ok = await run(save, t.register.done);
@@ -201,7 +209,7 @@ export function RegisterScreen() {
     if (step < 2) return setStep(step + 1);
 
     if (isDemo) return finish(() => demoBackend.registerReporter(input()));
-    if (finishing) return finish(() => supabaseBackend.completeRegistration(input()));
+    if (finishing) return finish(saveWithFiles);
     // New account: send the email code first.
     setBusy(true);
     const ok = await run(() => supabaseBackend.sendOtp(form.email, { create: true, name: form.name.trim() }));
@@ -215,7 +223,7 @@ export function RegisterScreen() {
     setBusy(true);
     const signedIn = await run(() => supabaseBackend.verifyOtp(otpFor, code));
     if (!signedIn) return setBusy(false);
-    await finish(() => supabaseBackend.completeRegistration(input()));
+    await finish(saveWithFiles);
   }
 
   const fid = (k: string) => `${uid}-${k}`;
@@ -393,7 +401,7 @@ export function RegisterScreen() {
                     />
                   </div>
 
-                  <Notice tone="warn">{t.register.filesNotice}</Notice>
+                  <Notice tone={isDemo ? "warn" : "info"}>{isDemo ? t.register.filesDemo : t.register.filesNotice}</Notice>
                 </div>
               )}
 

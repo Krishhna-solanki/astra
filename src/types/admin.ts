@@ -26,7 +26,7 @@ export interface Verification {
   docType?: IdDocType;
   /** Last 4 characters of the document number — never the full number. */
   docLast4?: string;
-  /** File names only. The files themselves go to private storage in Step 6A. */
+  /** Demo: file names only. Supabase: path in the private "id-docs" bucket (<user id>/<file>); null once removed after the decision. */
   docFileName?: string;
   selfieFileName?: string;
   submittedAt?: string;
@@ -79,6 +79,8 @@ export interface AdminUser {
   subscription: Subscription;
   /** Issued with the first successful payment, e.g. AST-2026-0004. */
   cardNo?: string;
+  /** Random code in the card's QR link (/verify/<code>); issued with the card. */
+  cardCode?: string;
 }
 
 export type ArticleStatus =
@@ -110,7 +112,7 @@ export interface AdminArticle {
   /** False when the list was loaded without story bodies (database mode); the editor loads the full story. */
   bodyLoaded?: boolean;
   tags: string[];
-  /** Photos and videos (uploads come in Step 6; links work now). */
+  /** Photos and videos (Cloudinary uploads or links; only the URL is stored). */
   media: MediaItem[];
   coverMediaId?: string;
   flags: { breaking: boolean; exclusive: boolean };
@@ -122,7 +124,7 @@ export interface AdminArticle {
   reviewNote?: string;
 }
 
-/** Media saved to the library (by link for now; Cloudinary uploads in Step 6). */
+/** Media saved to the library (uploaded to Cloudinary or added by link). */
 export interface LibraryMedia {
   id: string;
   type: MediaItem["type"];

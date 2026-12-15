@@ -98,6 +98,12 @@ function applyDraft(s: AdminState, article: AdminArticle, draft: ArticleDraft, u
   article.updatedAt = new Date().toISOString();
 }
 
+/** Random 20-character code for the card's QR link (same format as the database). */
+function randomCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export const demoBackend: AdminBackend & {
   demoLogin(userId: string): Promise<void>;
   registerReporter(input: RegistrationInput): Promise<void>;
@@ -382,6 +388,7 @@ export const demoBackend: AdminBackend & {
       if (!user.cardNo) {
         s.counters.card += 1;
         user.cardNo = `AST-${new Date().getFullYear()}-${String(s.counters.card).padStart(4, "0")}`;
+        user.cardCode = randomCode();
       }
       log(s, { action: "payment.record", targetType: "payment", targetId: id, details: { name: user.name, total: price.total } });
     });

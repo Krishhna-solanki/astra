@@ -1,18 +1,20 @@
 "use client";
 
-import { CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, Circle, Copy, Download, ExternalLink, FileText } from "lucide-react";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
 import { priceBreakdown } from "@/lib/admin/backend";
 import { cardValid, subscriptionActive } from "@/lib/admin/permissions";
+import { downloadCardPdf, downloadCardPng, isLocalSiteUrl, qrDataUrl, verifyUrl, type CardData } from "@/lib/card/render";
 import { siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { AdminUser } from "@/types/admin";
 import { useT } from "../i18n";
 import { RequirePermission, useNow } from "../session";
-import { Avatar, Notice, PageHeader, Panel } from "../ui";
+import { Avatar, Notice, PageHeader, Panel, toast } from "../ui";
 
-/** The digital reporter card (front). PDF download and the QR verify page come in Step 6A. */
+/** The digital reporter card (front), as shown in the panel. The file version is drawn by lib/card/render. */
 export function ReporterCard({ user }: { user: AdminUser }) {
   const { t, fmtDate } = useT();
   const C = t.card;
@@ -64,6 +66,102 @@ export function ReporterCard({ user }: { user: AdminUser }) {
   );
 }
 
+/** PDF / PNG download and the QR that leads to the public check page. */
+function CardFiles({ user }: { user: AdminUser }) {
+  const { t, fmtDate } = useT();
+  const C = t.card;
+  const [busy, setBusy] = useState<"pdf" | "png" | null>(null);
+  const [qr, setQr] = useState<{ code: string; src: string } | null>(null);
+  const code = user.cardNo ? user.cardCode : undefined;
+
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    qrDataUrl(verifyUrl(code), 320).then(
+      (src) => live && setQr({ code, src }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [code]);
+
+  if (!code || !user.cardNo) return <Notice className="mt-4">{C.notIssued}</Notice>;
+
+  const link = verifyUrl(code);
+  const data: CardData = {
+    name: user.name,
+    place: user.district ?? user.city ?? "",
+    cardNo: user.cardNo,
+    validTill: user.subscription.validTill ? fmtDate(user.subscription.validTill) : "—",
+    code,
+  };
+  const make = async (kind: "pdf" | "png") => {
+    setBusy(kind);
+    try {
+      await (kind === "pdf" ? downloadCardPdf(data) : downloadCardPng(data));
+    } catch {
+      toast(C.madeError, "bad");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast(t.common.copied);
+    } catch {
+      toast(t.common.copyFailed, "bad");
+    }
+  };
+
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => make("pdf")} disabled={!!busy}>
+          <FileText aria-hidden="true" />
+          {busy === "pdf" ? C.making : C.downloadPdf}
+        </Button>
+        <Button variant="outline" onClick={() => make("png")} disabled={!!busy}>
+          <Download aria-hidden="true" />
+          {busy === "png" ? C.making : C.downloadPng}
+        </Button>
+      </div>
+      <Panel title={C.verifyTitle}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          {qr?.code === code ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a generated data: URL
+            <img src={qr.src} alt={C.qrAlt} width={144} height={144} className="size-36 shrink-0 rounded-md border border-silver-200" />
+          ) : (
+            <div className="size-36 shrink-0 animate-pulse rounded-md bg-silver-100" aria-hidden="true" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-silver-700">{C.verifyBody}</p>
+            <p className="mt-2 font-english text-xs break-all text-navy-800" lang="en" data-testid="verify-link">
+              {link}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={copy}>
+                <Copy aria-hidden="true" />
+                {C.copyLink}
+              </Button>
+              <Button size="sm" variant="ghost" href={link} target="_blank" rel="noopener">
+                <ExternalLink aria-hidden="true" />
+                {C.openLink}
+              </Button>
+            </div>
+          </div>
+        </div>
+        {isLocalSiteUrl() && (
+          <Notice tone="warn" className="mt-4">
+            {C.devUrl}
+          </Notice>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   const { t } = useT();
   return (
@@ -94,7 +192,7 @@ export function CardScreen() {
             <div className="grid gap-6 lg:grid-cols-[minmax(0,28rem)_1fr]">
               <div>
                 <ReporterCard user={user} />
-                <Notice className="mt-4">{C.later}</Notice>
+                <CardFiles user={user} />
               </div>
               <div className="flex flex-col gap-5">
                 <Panel title={C.requirements}>

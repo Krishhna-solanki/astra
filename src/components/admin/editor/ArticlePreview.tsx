@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/Badge";
+import { cldUrl } from "@/lib/media/cloudinary";
 import { youTubeId, youTubeThumbnail } from "@/lib/video";
 import type { AdminState, ArticleTranslation } from "@/types/admin";
 import type { MediaItem } from "@/types/article";
@@ -13,7 +14,7 @@ function Media({ item }: { item: MediaItem }) {
     <figure>
       {item.type === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element -- preview of any host
-        <img src={item.url} alt={item.alt ?? ""} className="aspect-video w-full rounded-md bg-silver-100 object-cover" />
+        <img src={cldUrl(item.url, { width: 1200 })} alt={item.alt ?? ""} className="aspect-video w-full rounded-md bg-silver-100 object-cover" />
       ) : yt ? (
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- YouTube poster */}

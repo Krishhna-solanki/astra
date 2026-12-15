@@ -9,7 +9,7 @@ import type { MediaItem } from "@/types/article";
  * database in Step 5.
  */
 
-export const STORE_VERSION = 2;
+export const STORE_VERSION = 3;
 
 const DAY = 86_400_000;
 
@@ -101,6 +101,7 @@ export function createSeed(now = Date.now()): AdminState {
       },
       subscription: { status: "active", validTill: iso(20 * DAY) },
       cardNo: "AST-2026-0001",
+      cardCode: "de30a1c4e5f60718293a",
     },
     {
       id: "u-rep-anjali",
@@ -123,6 +124,7 @@ export function createSeed(now = Date.now()): AdminState {
       },
       subscription: { status: "active", validTill: iso(-5 * DAY) },
       cardNo: "AST-2026-0002",
+      cardCode: "de30b2c4e5f60718293b",
     },
     {
       id: "u-rep-deepak",
@@ -185,6 +187,7 @@ export function createSeed(now = Date.now()): AdminState {
       },
       subscription: { status: "expired", validTill: iso(-30 * DAY) },
       cardNo: "AST-2026-0003",
+      cardCode: "de30c3c4e5f60718293c",
     },
   ];
 

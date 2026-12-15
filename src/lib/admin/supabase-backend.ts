@@ -88,6 +88,7 @@ function mapUser(p: any): AdminUser {
     bio: p.bio ?? undefined,
     createdAt: p.created_at,
     cardNo: p.card_no ?? undefined,
+    cardCode: p.card_code ?? undefined,
     verification: {
       status: v.status ?? "not_submitted",
       docType: v.doc_type ?? undefined,
@@ -283,6 +284,9 @@ export const supabaseBackend: AdminBackend & {
   signInWithGoogle(): Promise<void>;
   completeRegistration(input: RegistrationInput): Promise<void>;
   sessionEmail(): Promise<string | null>;
+  uploadIdFiles(doc: File, selfie: File): Promise<{ doc: string; selfie: string }>;
+  idFileUrl(path: string): Promise<string | null>;
+  clearIdFiles(userId: string, paths: string[]): Promise<void>;
 } = {
   mode: "supabase",
   subscribe(listener) {
@@ -335,6 +339,33 @@ export const supabaseBackend: AdminBackend & {
     const { data } = await supabase().auth.getSession();
     return data.session?.user.email ?? null;
   },
+  /* ---- private ID files (bucket id-docs, folder = user id) ---- */
+  async uploadIdFiles(doc, selfie) {
+    const { data } = await supabase().auth.getUser();
+    const uid = data.user?.id;
+    if (!uid) throw new ActionError("not_signed_in");
+    const stamp = Date.now().toString(36);
+    const ext = (f: File) => (f.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "bin").toLowerCase();
+    const paths = { doc: `${uid}/id-${stamp}.${ext(doc)}`, selfie: `${uid}/selfie-${stamp}.${ext(selfie)}` };
+    for (const [path, file] of [[paths.doc, doc], [paths.selfie, selfie]] as const) {
+      const { error } = await supabase().storage.from("id-docs").upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw new ActionError(/row-level security|unauthorized/i.test(error.message) ? "forbidden" : "network");
+    }
+    return paths;
+  },
+  async idFileUrl(path) {
+    // Short-lived link (5 minutes); the bucket itself is private.
+    const { data, error } = await supabase().storage.from("id-docs").createSignedUrl(path, 300);
+    return error ? null : data.signedUrl;
+  },
+  async clearIdFiles(userId, paths) {
+    if (paths.length) {
+      const { error } = await supabase().storage.from("id-docs").remove(paths);
+      if (error) throw new ActionError("network");
+    }
+    await change(() => rpc("clear_id_files", { p_user: userId }));
+  },
+
   async completeRegistration(input) {
     await change(() =>
       rpc("complete_registration", {

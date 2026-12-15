@@ -2,7 +2,7 @@
 
 Bilingual (Hindi-first) digital news platform. Built step by step — see the roadmap in the project brief.
 
-**Status:** Step 1 — Design system ✅ · Step 2 — Homepage ✅ · Step 3 — News pages ✅ · Step 4 — Admin & reporter panel ✅ · Step 5 — Database + login (Supabase) ✅
+**Status:** Step 1 — Design system ✅ · Step 2 — Homepage ✅ · Step 3 — News pages ✅ · Step 4 — Admin & reporter panel ✅ · Step 5 — Database + login (Supabase) ✅ · Step 6 — Media uploads (Cloudinary) ✅
 
 ## Run locally
 
@@ -19,12 +19,13 @@ Newsroom panel: `/admin/login`, `/admin/register` (reporter sign-up). Hindi / En
 - **No `.env.local`** → demo mode: pick a demo account, data stays in this browser; "डेमो डेटा रीसेट" restores it.
 - **With Supabase keys** → real database and email-code login (setup below).
 
-Tests: `npm run test:db` checks the database migration (roles, RLS, workflow rules) in an in-memory Postgres.
+Tests: `npm run test:db` checks the database migration (roles, RLS, workflow rules) in an in-memory Postgres;
+`npm run test:media` checks the Cloudinary upload signature and image/video URL helpers.
 
 ## Stack
 
 Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · Motion · Lucide · TipTap 3 (editor).
-Supabase (Postgres + Auth, free tier). Coming later: Cloudinary (Step 6), Razorpay (last step), Vercel (Step 10).
+Supabase (Postgres + Auth, free tier) · Cloudinary (photo/video files, free tier). Coming later: Razorpay (last step), hosting on Cloudflare (Step 10).
 
 ## Supabase setup (Step 5)
 
@@ -42,9 +43,47 @@ Supabase (Postgres + Auth, free tier). Coming later: Cloudinary (Step 6), Razorp
 8. Optional Google login: enable Google under Authentication → Providers, then set `NEXT_PUBLIC_AUTH_GOOGLE=true`.
 
 Free-tier limits: 500 MB database, 50,000 monthly users, project **pauses after 7 days without activity** (open the dashboard to resume).
-Videos and ID files are never stored in Postgres (Cloudinary / private storage in Steps 6 and 6A).
+Videos and ID files are never stored in Postgres (Cloudinary / private Supabase Storage).
 
 All writes go through database functions that check roles; tables are protected by RLS, so the browser key cannot bypass the rules.
+
+## Cloudinary setup (Step 6 — photo and video uploads)
+
+1. Create a free account at cloudinary.com.
+2. Settings → API Keys: copy the cloud name, API key and API secret into `.env.local` (see `.env.local.example`).
+   They are read on the server only; restart `npm run dev` after adding them.
+3. That's it — the "Upload" buttons in the story editor and the media library switch on for active accounts.
+
+How it works: the browser asks `/api/media/sign` for a one-time signature (only signed-in, active accounts get one),
+then sends the file **straight to Cloudinary**. The database stores only the https link — never the file.
+Thumbnails and posters are made by Cloudinary from that link (`f_auto,q_auto`, resized), so pages load small files.
+
+Limits enforced before upload: photos JPG/PNG/WEBP/GIF up to 10 MB, videos MP4/WEBM/MOV up to 100 MB.
+Free plan: about 25 credits a month (1 credit ≈ 1 GB storage **or** 1 GB delivered **or** 1,000 resizes) — video uses this up fast,
+so put long videos on YouTube and add the link. Files removed from the library stay in Cloudinary (stories may still use them);
+clean them up from the Cloudinary console if space runs low.
+
+Without keys the upload buttons stay disabled with a message, and media can still be added by link.
+For a local test without Supabase, `MEDIA_DEMO_UPLOADS=true` allows uploads in demo mode — never set it on the live site.
+
+## Reporter ID files, card PDF and QR check (Step 6A)
+
+1. SQL Editor → run `supabase/migrations/20261216000000_id_files_card_verify.sql` **after** the first migration.
+   It adds the card's secret check code, the public `verify_card` function and the **private** storage bucket `id-docs`
+   with its access rules (no manual bucket setup needed).
+2. Once the domain is live, set `NEXT_PUBLIC_SITE_URL=https://your-domain` (in `.env.local` and on the host) and rebuild.
+   The QR on each card points to `<site>/verify/<code>`; until then it uses the current address (localhost will not open on a phone).
+
+- **ID document and selfie**: uploaded by the reporter into `id-docs/<user id>/…`. Only the reporter and staff with the
+  "verify users" permission can open them, through links that expire in 5 minutes. After approving or rejecting, an admin
+  can delete them from the user page ("Remove ID files"); the decision and last 4 digits stay on record.
+- **Card PDF / PNG**: drawn in the browser on the "My reporter card" page (85.6 × 54 mm, with the QR). Available once the
+  card is issued by the first payment.
+- **Check page** `/verify/<code>` (also `/en/verify/<code>`): anyone can see name, district, card number and whether the card
+  is valid, expired or suspended. The 20-character code is random, so card pages cannot be guessed; pages are `noindex`.
+  Nothing else (phone, email, ID) is shown.
+
+Free plan: 1 GB file storage in Supabase — about 2,000 reporters at 2 small files each; deleting files after review keeps it low.
 
 ## Structure
 
@@ -60,6 +99,7 @@ src/
       latest/               all news, newest first, ?page=N
       [category]/           category pages (/politics, /en/sports …)
       news/[slug]/          article page: text + any number of photos/videos
+      verify/[code]/        public reporter-card check (QR target, noindex)
       design-system/        Step 1 component showcase (noindex)
       not-found.tsx         branded 404
       [...rest]/            sends unbuilt URLs to the 404
@@ -76,6 +116,7 @@ src/
     layout/                 Header, MainNav, MobileMenu, LanguageSwitch, Footer, TodayDate
     ui/                     Button, Badge, Container, SectionHeading
     news/                   NewsCard, Breadcrumbs, Pagination, ListingHeader, ArticleListing, NewsSidebar
+    verify/VerifyResult.tsx card check result (valid / expired / suspended / not found)
     article/                ArticleBody, ArticleMedia, PhotoGallery (+viewer), VideoPlayer, ShareButtons
     admin/                  AdminShell, ui kit, editor/ (TipTap, media manager, preview), screens/
   lib/
@@ -89,6 +130,8 @@ src/
     video.ts                YouTube link helpers
     admin/                  permissions, i18n (hi/en panel text), backend interface, demo + Supabase backends, demo seed
     supabase/client.ts      browser Supabase client (reads .env.local)
+    media/                  Cloudinary helpers (signature, optimised URLs, posters) and the browser upload
+    card/render.ts          reporter card as PNG/PDF with QR (drawn in the browser)
     mock/                   demo content for the public site (replaced by the database in Step 7)
   types/                    article model (media items + body blocks), card shapes
 supabase/                   migrations/ (database schema), tests/db.test.mjs

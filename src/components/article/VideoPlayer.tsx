@@ -8,7 +8,7 @@ import type { MediaItem } from "@/types/article";
 
 /**
  * Plays an article video.
- * - Uploaded file (Cloudinary from Step 6): native <video> with controls.
+ * - Uploaded file (Cloudinary): native <video> with controls.
  * - YouTube link: shows the thumbnail first and loads YouTube only when the
  *   reader presses play — faster page and no YouTube cookies before that.
  */

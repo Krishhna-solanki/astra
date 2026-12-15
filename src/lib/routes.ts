@@ -22,7 +22,7 @@ export const CATEGORY_SLUGS = [
 export type CategorySlug = (typeof CATEGORY_SLUGS)[number];
 
 /** Top-level sections that have pages (besides categories). */
-const SECTIONS = ["latest", "news", "design-system"] as const;
+const SECTIONS = ["latest", "news", "verify", "design-system"] as const;
 
 export function isCategorySlug(value: string): value is CategorySlug {
   return (CATEGORY_SLUGS as readonly string[]).includes(value);
