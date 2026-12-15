@@ -64,7 +64,22 @@ export function Footer({ locale, t }: { locale: Locale; t: Dictionary }) {
         </div>
         {column(t.footer.categories, categories, 2)}
         {column(t.footer.media, mediaNav)}
-        {column(t.footer.company, companyNav)}
+        <div>
+          {column(t.footer.company, companyNav)}
+          {/* The newsroom panel is Hindi-only and has no language prefix. */}
+          <ul className="mt-2.5 flex flex-col gap-2.5">
+            <li>
+              <Link href="/admin/register" className="font-semibold text-gold-400 transition-colors hover:text-white">
+                {t.footer.joinReporter}
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/login" className="text-white/75 transition-colors hover:text-white">
+                {t.footer.staffLogin}
+              </Link>
+            </li>
+          </ul>
+        </div>
       </Container>
       <div className="border-t border-white/10">
         <Container className="flex flex-col gap-1 py-5 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">

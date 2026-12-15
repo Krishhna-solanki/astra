@@ -56,6 +56,8 @@ const hi = {
     media: "मीडिया",
     company: "अस्त्र",
     rights: "सर्वाधिकार सुरक्षित।",
+    joinReporter: "रिपोर्टर बनें",
+    staffLogin: "न्यूज़रूम लॉगिन",
   },
   notFound: {
     title: "यह पेज उपलब्ध नहीं है",
@@ -182,6 +184,8 @@ const en: Dictionary = {
     media: "Media",
     company: "Astra",
     rights: "All rights reserved.",
+    joinReporter: "Become a reporter",
+    staffLogin: "Newsroom login",
   },
   notFound: {
     title: "This page isn't available",

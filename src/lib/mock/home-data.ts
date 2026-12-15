@@ -1,8 +1,8 @@
 /**
  * DEMO CONTENT for the homepage preview — bilingual.
  * All headlines are fictional samples; photos are random placeholders from
- * picsum.photos. Replaced by real database content in Step 5 — nothing outside
- * src/lib/data/ should import this file.
+ * picsum.photos. Replaced by real database content in Step 5 — only src/lib/data/ and the
+ * admin demo seed (src/lib/admin/seed.ts) may import this file.
  *
  * Every text field holds both languages ({ hi, en }), mirroring the
  * article_translations table planned for Step 5/7. If `en` is missing, the

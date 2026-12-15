@@ -14,6 +14,9 @@ import { isKnownSection } from "@/lib/routes";
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // The admin panel has its own root layout and no language prefix.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return NextResponse.next();
+
   const prefixed = locales.find(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );

@@ -1,0 +1,184 @@
+import type { CategorySlug } from "@/lib/routes";
+import type { MediaItem } from "@/types/article";
+
+/**
+ * Admin panel data model.
+ *
+ * These shapes mirror the Supabase tables planned for Step 5
+ * (profiles, verifications, subscriptions, payments, articles,
+ * article_translations, article_media, categories, audit_log), so the
+ * demo store in src/lib/admin/store.ts can be swapped for the database
+ * without changing the screens.
+ */
+
+export type Role = "super_admin" | "admin" | "editor" | "reporter";
+
+/** Account state. Reporters start as "pending" until their ID is checked. */
+export type UserStatus = "pending" | "active" | "suspended" | "rejected";
+
+/** ID documents accepted for verification. Aadhaar is optional and masked only. */
+export type IdDocType = "aadhaar_masked" | "voter_id" | "pan" | "driving_licence";
+
+export type VerificationStatus = "not_submitted" | "pending" | "approved" | "rejected";
+
+export interface Verification {
+  status: VerificationStatus;
+  docType?: IdDocType;
+  /** Last 4 characters of the document number — never the full number. */
+  docLast4?: string;
+  /** File names only. The files themselves go to private storage in Step 6A. */
+  docFileName?: string;
+  selfieFileName?: string;
+  submittedAt?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  note?: string;
+}
+
+export type SubscriptionStatus = "none" | "active" | "expired";
+
+export interface Subscription {
+  /** Stored status; "active" with a past validTill is treated as expired. */
+  status: SubscriptionStatus;
+  validTill?: string;
+}
+
+export type PaymentMethod = "manual_upi" | "cash" | "razorpay";
+
+export interface Payment {
+  id: string;
+  userId: string;
+  /** Subscription price before tax. */
+  baseAmount: number;
+  /** GST % applied (0 until a GSTIN is configured). */
+  gstRate: number;
+  gstAmount: number;
+  /** Amount received = baseAmount + gstAmount. */
+  total: number;
+  method: PaymentMethod;
+  /** UPI UTR / transaction id, receipt no., or gateway payment id. */
+  reference: string;
+  periodStart: string;
+  periodEnd: string;
+  recordedBy: string;
+  createdAt: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: Role;
+  status: UserStatus;
+  city?: string;
+  district?: string;
+  bio?: string;
+  createdAt: string;
+  verification: Verification;
+  subscription: Subscription;
+  /** Issued with the first successful payment, e.g. AST-2026-0004. */
+  cardNo?: string;
+}
+
+export type ArticleStatus =
+  | "draft"
+  | "pending"
+  | "changes_requested"
+  | "published"
+  | "rejected"
+  | "archived";
+
+export interface ArticleTranslation {
+  title: string;
+  subtitle: string;
+  excerpt: string;
+  /** Rich text from the TipTap editor (HTML). */
+  bodyHtml: string;
+}
+
+export interface AdminArticle {
+  id: string;
+  slug: string;
+  category: CategorySlug;
+  authorId: string;
+  status: ArticleStatus;
+  /** Hindi is the main version and always required. */
+  hi: ArticleTranslation;
+  /** Optional English version. */
+  en?: ArticleTranslation;
+  /** False when the list was loaded without story bodies (database mode); the editor loads the full story. */
+  bodyLoaded?: boolean;
+  tags: string[];
+  /** Photos and videos (uploads come in Step 6; links work now). */
+  media: MediaItem[];
+  coverMediaId?: string;
+  flags: { breaking: boolean; exclusive: boolean };
+  createdAt: string;
+  updatedAt: string;
+  submittedAt?: string;
+  publishedAt?: string;
+  reviewedBy?: string;
+  reviewNote?: string;
+}
+
+/** Media saved to the library (by link for now; Cloudinary uploads in Step 6). */
+export interface LibraryMedia {
+  id: string;
+  type: MediaItem["type"];
+  source: MediaItem["source"];
+  url: string;
+  title: string;
+  addedBy: string;
+  addedAt: string;
+}
+
+export interface AdminCategory {
+  slug: CategorySlug;
+  hi: string;
+  en: string;
+  visible: boolean;
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  actorId: string;
+  /** Short machine-readable action, e.g. "article.publish". */
+  action: string;
+  targetType: "article" | "user" | "media" | "category" | "payment" | "system";
+  targetId?: string;
+  /** Facts for the message (title, name …); the text is built per language when shown. */
+  details: { title?: string; name?: string; total?: number; role?: string };
+}
+
+/** Reporter-card billing. GST is added on top only when a GSTIN is set (it cannot be collected without one). */
+export interface BillingSettings {
+  price: number;
+  periodDays: number;
+  gstRate: number;
+  gstin: string | null;
+  /** Shown to reporters so they know where to pay (manual UPI until Razorpay). */
+  upiId: string | null;
+}
+
+/** A name for bylines and logs (visible to every signed-in user). */
+export interface Person {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface AdminState {
+  version: number;
+  sessionUserId: string | null;
+  users: AdminUser[];
+  articles: AdminArticle[];
+  media: LibraryMedia[];
+  categories: AdminCategory[];
+  payments: Payment[];
+  activity: ActivityEntry[];
+  settings: BillingSettings;
+  people: Person[];
+  counters: { card: number; id: number };
+}

@@ -163,6 +163,15 @@
       radial-gradient(50rem 30rem at 0% 100%, rgb(47 107 255 / 0.22), transparent 60%);
   }
 
+  /* TipTap editor (admin): placeholder text in an empty document. */
+  .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--color-silver-400);
+    pointer-events: none;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
