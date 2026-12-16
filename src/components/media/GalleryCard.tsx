@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SmartImage as Image } from "@/components/ui/SmartImage";
 import Link from "next/link";
 import { Images } from "lucide-react";
 import { localizePath } from "@/lib/i18n/config";

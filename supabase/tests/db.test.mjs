@@ -221,5 +221,74 @@ await as(superId, `select clear_id_files($1)`, [rep3Id]);
 const v3 = await as(superId, `select doc_file_name, selfie_file_name, doc_last4 from verifications where user_id = $1`, [rep3Id]);
 ok(delSuper.affectedRows === 2 && v3.rows[0].doc_file_name === null && v3.rows[0].doc_last4 === "AB12", "after approval: files deleted, last-4 kept");
 
+console.log("11. Public news (website)");
+const sid = (await as(superId, `select save_article(null, $1) id`, [draft("sports-final", { category: "sports", flags: { breaking: false, exclusive: true },
+  en: { title: "Title only, no English text", subtitle: "", excerpt: "", bodyHtml: "" } })])).rows[0].id;
+await as(superId, `select review_article($1,'publish','')`, [sid]);
+await as(superId, `select save_article(null, $1)`, [draft("still-a-draft", { category: "sports" })]);
+const all = (await as(null, `select news_cards() j`)).rows[0].j;
+ok(all.total === 2 && all.items.map((i) => i.slug).join(",") === "sports-final,bus-stand", `anonymous list: published only, newest first (${all.items.map((i) => i.slug)})`);
+const bus = all.items.find((i) => i.slug === "bus-stand");
+ok(bus.author === "रवि पटेल" && bus.en?.title === "New bus stand opens in Sagar" && bus.cover?.url.startsWith("https://") && bus.images === 1 && bus.videos === 0,
+  "card has byline name, English version, cover and media counts");
+ok(!JSON.stringify(all).includes("@") && !("author_id" in bus), "no email or user id in public cards");
+const sports = all.items.find((i) => i.slug === "sports-final");
+ok(sports.en === null && sports.exclusive === true, "English title without English text → Hindi only");
+const cat = (await as(null, `select news_cards('sports', 12, 0) j`)).rows[0].j;
+ok(cat.total === 1 && cat.items[0].slug === "sports-final", "category filter");
+const page2 = (await as(null, `select news_cards(null, 1, 1) j`)).rows[0].j;
+ok(page2.total === 2 && page2.items.length === 1 && page2.items[0].slug === "bus-stand", "paging (limit/offset)");
+const art = (await as(null, `select news_article('BUS-STAND') j`)).rows[0].j;
+ok(art?.hi.bodyHtml.includes("मुख्य भाग") && art.media.length === 1 && art.coverMediaId === mediaId && art.author.name === "रवि पटेल" && art.author.key.length === 12,
+  "article: text, media, cover, byline");
+ok(!JSON.stringify(art).includes(repId), "article does not expose the author's user id");
+const hidden = (await as(null, `select news_article('still-a-draft') j`)).rows[0].j;
+ok(hidden === null, "draft is not readable by slug");
+await as(superId, `select review_article($1,'archive','')`, [sid]);
+const afterArchive = (await as(null, `select news_cards() j, news_article('sports-final') a`)).rows[0];
+ok(afterArchive.j.total === 1 && afterArchive.a === null, "archived story leaves the website");
+await as(superId, `select update_category('sports','खेल-कूद','Sports',false)`);
+const cl = (await as(null, `select news_categories() j`)).rows[0].j;
+const sp = cl.find((c) => c.slug === "sports");
+ok(cl.length === 11 && sp.hi === "खेल-कूद" && sp.visible === false, "categories with names, order and visibility");
+await expectError(as(null, `select news_card(a) from articles a`), "permission denied", "internal card helper not callable directly");
+
+console.log("12. Videos and Shorts");
+const vid = (slug, extra = {}) => ({ slug, format: "video", category: "local", source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  poster: "", durationSec: 125, hi: { title: "ग्राउंड रिपोर्ट", description: "विवरण" }, en: { title: "", description: "" }, ...extra });
+await expectError(as(rep2Id, `select save_video(null, $1)`, [vid("rep-video")]), "ASTRA:forbidden", "reporter cannot add videos");
+const v1 = (await as(editorId, `select save_video(null, $1) id`, [vid("ground-report", { en: { title: "Ground report", description: "About" } })])).rows[0].id;
+await expectError(as(editorId, `select save_video(null, $1)`, [vid("ground-report")]), "ASTRA:slug_taken", "duplicate video slug");
+await expectError(as(editorId, `select save_video(null, $1)`, [vid("bad-yt", { url: "https://evil.com/watch?v=x" })]), "ASTRA:invalid_url", "YouTube source must be a YouTube link");
+await expectError(as(editorId, `select save_video(null, $1)`, [vid("http-link", { source: "upload", url: "http://x.com/a.mp4" })]), "ASTRA:invalid_url", "https only");
+await expectError(as(editorId, `select save_video(null, $1)`, [vid("long-short", { format: "short", durationSec: 200 })]), "ASTRA:short_too_long", "Short longer than 3 minutes refused");
+await expectError(as(editorId, `select save_video(null, $1)`, [vid("no-title", { hi: { title: " ", description: "" } })]), "ASTRA:title_required", "title required");
+const s1 = (await as(editorId, `select save_video(null, $1) id`, [vid("metro-short", { format: "short", source: "upload", durationSec: 45,
+  url: "https://res.cloudinary.com/demo/video/upload/v1/astra/s.mp4", poster: "https://res.cloudinary.com/demo/video/upload/so_1/astra/s.jpg" })])).rows[0].id;
+let pubV = (await as(null, `select news_videos('video') j`)).rows[0].j;
+ok(pubV.total === 0, "drafts not public");
+const anonTable = await as(null, `select count(*)::int n from videos`);
+ok(anonTable.rows[0].n === 0, "videos table not readable by visitors");
+await as(editorId, `select set_video_status($1, 'published')`, [v1]);
+await as(editorId, `select set_video_status($1, 'published')`, [s1]);
+pubV = (await as(null, `select news_videos('video') j`)).rows[0].j;
+const pubS = (await as(null, `select news_videos('short') j`)).rows[0].j;
+ok(pubV.total === 1 && pubV.items[0].slug === "ground-report" && pubV.items[0].en.title === "Ground report" && pubV.items[0].author === "Editor" && pubV.items[0].durationSec === 125,
+  "published video listed with English title, byline, duration");
+ok(pubS.total === 1 && pubS.items[0].format === "short" && pubS.items[0].en === null && pubS.items[0].poster.includes("so_1"), "short listed separately (Hindi only)");
+ok(!JSON.stringify(pubV).includes(editorId), "no user id in public video data");
+const one = (await as(null, `select news_video('GROUND-REPORT') j`)).rows[0].j;
+ok(one?.slug === "ground-report", "single video by slug");
+await as(editorId, `select save_video($1, $2)`, [v1, vid("renamed-slug", { hi: { title: "नया शीर्षक", description: "" } })]);
+const kept = (await as(null, `select news_video('ground-report') j`)).rows[0].j;
+ok(kept?.hi.title === "नया शीर्षक", "published video keeps its address when edited");
+await as(editorId, `select set_video_status($1, 'archived')`, [v1]);
+ok((await as(null, `select news_video('ground-report') j`)).rows[0].j === null, "archived video leaves the site");
+await expectError(as(editorId, `select delete_video($1)`, [v1]), "ASTRA:forbidden", "editor cannot delete a once-published video");
+await as(superId, `select delete_video($1)`, [v1]);
+const vlog = await as(superId, `select array_agg(distinct action) a from activity_log where target_type = 'video'`);
+ok(["video.create", "video.publish", "video.archive", "video.delete"].every((a) => vlog.rows[0].a.includes(a)), "video actions logged");
+await expectError(as(null, `select news_video_json(v) from videos v`), "permission denied", "internal video helper not callable");
+
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { localizePath, stripLocale, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { mediaNav, primaryNav, type NavItem } from "@/lib/navigation";
+import { mediaNav, navLabel, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 export function isActivePath(current: string, href: string) {
@@ -16,7 +16,7 @@ export function isActivePath(current: string, href: string) {
  * Sticky category bar. On small screens it scrolls horizontally (the common
  * pattern on Indian news sites) so every section stays one tap away.
  */
-export function MainNav({ locale, t }: { locale: Locale; t: Dictionary }) {
+export function MainNav({ locale, t, items }: { locale: Locale; t: Dictionary; items: NavItem[] }) {
   const current = stripLocale(usePathname());
 
   const renderItem = (item: NavItem, highlight = false) => {
@@ -35,7 +35,7 @@ export function MainNav({ locale, t }: { locale: Locale; t: Dictionary }) {
             highlight && !active && "text-flame-700",
           )}
         >
-          {t.nav[item.key]}
+          {navLabel(item, t)}
         </Link>
       </li>
     );
@@ -44,7 +44,7 @@ export function MainNav({ locale, t }: { locale: Locale; t: Dictionary }) {
   return (
     <nav aria-label={t.ui.mainNav} className="relative">
       <ul className="no-scrollbar -mx-3 flex items-center overflow-x-auto">
-        {primaryNav.map((item) => renderItem(item))}
+        {items.map((item) => renderItem(item))}
         <li aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-silver-300" />
         {mediaNav.slice(0, 2).map((item) => renderItem(item, true))}
       </ul>

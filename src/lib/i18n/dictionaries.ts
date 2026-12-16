@@ -2,7 +2,7 @@ import type { Locale } from "./config";
 
 /**
  * Interface labels in both languages. Article content is NOT stored here —
- * it comes from the database (Step 5) with separate Hindi/English fields (Step 7).
+ * it comes from the database (src/lib/data) with separate Hindi/English fields.
  */
 const hi = {
   brand: {
@@ -65,6 +65,7 @@ const hi = {
     home: "होम पेज पर जाएँ",
   },
   home: {
+    noStories: "अभी कोई खबर प्रकाशित नहीं हुई है। जल्द ही यहाँ ताज़ा खबरें होंगी।",
     breaking: "ब्रेकिंग",
     pauseTicker: "ब्रेकिंग न्यूज़ रोकें",
     playTicker: "ब्रेकिंग न्यूज़ चलाएँ",
@@ -127,6 +128,21 @@ const hi = {
     nextPage: "अगला पेज",
     empty: "इस श्रेणी में अभी कोई खबर नहीं है।",
     loading: "खबरें लोड हो रही हैं…",
+  },
+  media: {
+    videos: "वीडियो",
+    videosEmpty: "अभी कोई वीडियो प्रकाशित नहीं हुआ है।",
+    loadingVideos: "वीडियो लोड हो रहे हैं…",
+    moreVideos: "और वीडियो",
+    shortsEmpty: "अभी कोई शॉर्ट प्रकाशित नहीं हुआ है।",
+    shortsFeed: "शॉर्ट्स — ऊपर-नीचे स्क्रॉल करें",
+    mute: "आवाज़ बंद करें",
+    unmute: "आवाज़ चालू करें",
+    play: "चलाएँ",
+    pause: "रोकें",
+    previousShort: "पिछला शॉर्ट",
+    nextShort: "अगला शॉर्ट",
+    tapForSound: "आवाज़ के लिए टैप करें",
   },
   verify: {
     title: "रिपोर्टर कार्ड की जाँच",
@@ -217,6 +233,7 @@ const en: Dictionary = {
     home: "Go to homepage",
   },
   home: {
+    noStories: "No stories have been published yet. Fresh news will appear here soon.",
     breaking: "Breaking",
     pauseTicker: "Pause breaking news",
     playTicker: "Play breaking news",
@@ -279,6 +296,21 @@ const en: Dictionary = {
     nextPage: "Next page",
     empty: "There are no stories in this category yet.",
     loading: "Loading stories…",
+  },
+  media: {
+    videos: "videos",
+    videosEmpty: "No videos have been published yet.",
+    loadingVideos: "Loading videos…",
+    moreVideos: "More videos",
+    shortsEmpty: "No Shorts have been published yet.",
+    shortsFeed: "Shorts — scroll up and down",
+    mute: "Mute",
+    unmute: "Unmute",
+    play: "Play",
+    pause: "Pause",
+    previousShort: "Previous Short",
+    nextShort: "Next Short",
+    tapForSound: "Tap for sound",
   },
   verify: {
     title: "Reporter card check",

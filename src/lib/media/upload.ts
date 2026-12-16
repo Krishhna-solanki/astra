@@ -21,6 +21,8 @@ export interface UploadedMedia {
   thumbnail?: string;
   width?: number;
   height?: number;
+  /** Seconds (videos; reported by Cloudinary). */
+  duration?: number;
   bytes: number;
 }
 
@@ -104,6 +106,7 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void,
     thumbnail: kind === "video" ? (videoPoster(url) ?? undefined) : undefined,
     width: typeof result.width === "number" ? result.width : undefined,
     height: typeof result.height === "number" ? result.height : undefined,
+    duration: typeof result.duration === "number" ? result.duration : undefined,
     bytes: typeof result.bytes === "number" ? result.bytes : file.size,
   };
 }

@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { hasLocale, locales } from "@/lib/i18n/config";
+import { getCategories } from "@/lib/data/news";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { categoryNav } from "@/lib/navigation";
 import { fontVariables } from "@/lib/fonts";
 import "../globals.css";
 
@@ -33,6 +35,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = getDictionary(lang);
+  const nav = categoryNav((await getCategories()).filter((c) => c.visible).map((c) => ({ slug: c.slug, name: c[lang] })));
 
   return (
     <html
@@ -40,11 +43,11 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       className={`${fontVariables} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <Header locale={lang} t={t} />
+        <Header locale={lang} t={t} nav={nav} />
         <main id="main" className="flex-1">
           {children}
         </main>
-        <Footer locale={lang} t={t} />
+        <Footer locale={lang} t={t} nav={nav} />
       </body>
     </html>
   );

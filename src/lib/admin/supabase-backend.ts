@@ -7,6 +7,7 @@ import type { CategorySlug } from "@/lib/routes";
 import type {
   ActivityEntry,
   AdminArticle,
+  AdminVideo,
   AdminState,
   AdminUser,
   ArticleTranslation,
@@ -26,6 +27,7 @@ import { ActionError, type AdminBackend, type ArticleDraft, type ErrorCode, type
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows from PostgREST are mapped by hand below */
 
 const ARTICLE_LIMIT = 500;
+const VIDEO_LIMIT = 300;
 const ACTIVITY_LIMIT = 300;
 
 let state: AdminState | null = null;
@@ -122,6 +124,26 @@ function mapMedia(m: any): MediaItem {
   };
 }
 
+function mapVideo(v: any): AdminVideo {
+  return {
+    id: v.id,
+    slug: v.slug,
+    format: v.format,
+    status: v.status,
+    category: v.category,
+    source: v.source,
+    url: v.url,
+    poster: v.poster ?? undefined,
+    durationSec: v.duration_sec ?? undefined,
+    hi: { title: v.title_hi, description: v.description_hi },
+    en: v.title_en ? { title: v.title_en, description: v.description_en } : undefined,
+    authorId: v.author_id,
+    createdAt: v.created_at,
+    updatedAt: v.updated_at,
+    publishedAt: v.published_at ?? undefined,
+  };
+}
+
 function mapArticle(a: any, withBody: boolean): AdminArticle {
   const tr = (a.article_translations ?? []) as any[];
   const hi = tr.find((t) => t.lang === "hi");
@@ -163,6 +185,7 @@ function emptyState(): AdminState {
     users: [],
     articles: [],
     media: [],
+    videos: [],
     categories: [],
     payments: [],
     activity: [],
@@ -188,7 +211,7 @@ async function loadState(): Promise<AdminState> {
   let articleQuery = sb.from("articles").select(LIST_COLUMNS).order("updated_at", { ascending: false }).limit(ARTICLE_LIMIT);
   if (!can(meUser, "articles.viewAll")) articleQuery = articleQuery.eq("author_id", uid);
 
-  const [articles, people, library, categories, payments, activity, settings] = await Promise.all([
+  const [articles, people, library, categories, payments, activity, settings, videos] = await Promise.all([
     articleQuery,
     sb.from("people").select("id,name,role"),
     sb.from("media_library").select("*").order("added_at", { ascending: false }),
@@ -198,8 +221,11 @@ async function loadState(): Promise<AdminState> {
       ? sb.from("activity_log").select("*").order("at", { ascending: false }).limit(ACTIVITY_LIMIT)
       : Promise.resolve({ data: [], error: null }),
     sb.from("settings").select("value").eq("key", "billing").maybeSingle(),
+    can(meUser, "media.manage")
+      ? sb.from("videos").select("*").order("updated_at", { ascending: false }).limit(VIDEO_LIMIT)
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const r of [articles, people, library, categories, payments, activity, settings]) dbError(r.error as PostgrestError | null);
+  for (const r of [articles, people, library, categories, payments, activity, settings, videos]) dbError(r.error as PostgrestError | null);
 
   return {
     version: 0,
@@ -210,6 +236,7 @@ async function loadState(): Promise<AdminState> {
     media: (library.data ?? []).map(
       (m: any): LibraryMedia => ({ id: m.id, type: m.type, source: m.source, url: m.url, title: m.title, addedBy: m.added_by, addedAt: m.added_at }),
     ),
+    videos: ((videos.data ?? []) as any[]).map(mapVideo),
     categories: (categories.data ?? []).map((c: any) => ({ slug: c.slug, hi: c.name_hi, en: c.name_en, visible: c.visible })),
     payments: (payments.data ?? []).map(
       (p: any): Payment => ({
@@ -270,6 +297,29 @@ const draftPayload = (d: ArticleDraft) => ({
   coverMediaId: d.coverMediaId ?? null,
   flags: d.flags,
 });
+
+/**
+ * Tell the website to drop its cached pages after a change readers can see.
+ * Fire-and-forget: if it fails, the site still refreshes within 5 minutes.
+ */
+function refreshSite(scope: "news" | "categories") {
+  void (async () => {
+    try {
+      const { data } = await supabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      await fetch("/api/revalidate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ scope }),
+      });
+    } catch {
+      /* offline: the time-based refresh covers it */
+    }
+  })();
+}
+
+const isLive = (id: string) => state?.articles.find((a) => a.id === id)?.status === "published";
 
 /** Run a database change, then reload what the screens show. */
 async function change<T>(fn: () => Promise<T>): Promise<T> {
@@ -384,13 +434,56 @@ export const supabaseBackend: AdminBackend & {
 
   /* ---- articles ---- */
   createArticle: (d) => change(async () => String(await rpc("save_article", { p_id: null, p: draftPayload(d) }))),
-  saveArticle: (id, d) => change(async () => void (await rpc("save_article", { p_id: id, p: draftPayload(d) }))),
+  saveArticle: (id, d) =>
+    change(async () => {
+      const live = isLive(id);
+      await rpc("save_article", { p_id: id, p: draftPayload(d) });
+      if (live) refreshSite("news");
+    }),
   submitArticle: (id) => change(async () => void (await rpc("submit_article", { p_id: id }))),
-  publishArticle: (id) => change(async () => void (await rpc("review_article", { p_id: id, p_decision: "publish", p_note: "" }))),
+  publishArticle: (id) =>
+    change(async () => {
+      await rpc("review_article", { p_id: id, p_decision: "publish", p_note: "" });
+      refreshSite("news");
+    }),
   requestChanges: (id, note) => change(async () => void (await rpc("review_article", { p_id: id, p_decision: "changes", p_note: note }))),
   rejectArticle: (id, note) => change(async () => void (await rpc("review_article", { p_id: id, p_decision: "reject", p_note: note }))),
-  archiveArticle: (id) => change(async () => void (await rpc("review_article", { p_id: id, p_decision: "archive", p_note: "" }))),
-  deleteArticle: (id) => change(async () => void (await rpc("delete_article", { p_id: id }))),
+  archiveArticle: (id) =>
+    change(async () => {
+      await rpc("review_article", { p_id: id, p_decision: "archive", p_note: "" });
+      refreshSite("news");
+    }),
+  deleteArticle: (id) =>
+    change(async () => {
+      const live = isLive(id);
+      await rpc("delete_article", { p_id: id });
+      if (live) refreshSite("news");
+    }),
+
+  /* ---- videos & Shorts ---- */
+  saveVideo: (id, d) =>
+    change(async () => {
+      const live = !!id && state?.videos.find((v) => v.id === id)?.status === "published";
+      const newId = String(
+        await rpc("save_video", {
+          p_id: id,
+          p: { slug: d.slug, format: d.format, category: d.category, source: d.source, url: d.url, poster: d.poster ?? "", durationSec: d.durationSec ?? null, hi: d.hi, en: d.en ?? null },
+        }),
+      );
+      if (live) refreshSite("news");
+      return newId;
+    }),
+  setVideoStatus: (id, status) =>
+    change(async () => {
+      await rpc("set_video_status", { p_id: id, p_status: status });
+      refreshSite("news");
+    }),
+  deleteVideo: (id) =>
+    change(async () => {
+      const live = state?.videos.find((v) => v.id === id)?.status === "published";
+      await rpc("delete_video", { p_id: id });
+      if (live) refreshSite("news");
+    }),
 
   /* ---- library & categories ---- */
   addLibraryMedia: (item) =>
@@ -406,10 +499,15 @@ export const supabaseBackend: AdminBackend & {
       dbError(error);
     }),
   updateCategory: (slug, patch) =>
-    change(async () =>
-      void (await rpc("update_category", { p_slug: slug, p_name_hi: patch.hi ?? null, p_name_en: patch.en ?? null, p_visible: patch.visible ?? null })),
-    ),
-  moveCategory: (slug, direction) => change(async () => void (await rpc("move_category", { p_slug: slug, p_direction: direction }))),
+    change(async () => {
+      await rpc("update_category", { p_slug: slug, p_name_hi: patch.hi ?? null, p_name_en: patch.en ?? null, p_visible: patch.visible ?? null });
+      refreshSite("categories");
+    }),
+  moveCategory: (slug, direction) =>
+    change(async () => {
+      await rpc("move_category", { p_slug: slug, p_direction: direction });
+      refreshSite("categories");
+    }),
 
   /* ---- users & payments ---- */
   reviewVerification: (userId, approve, note) =>

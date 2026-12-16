@@ -10,11 +10,11 @@ import { LanguageSwitch } from "@/components/layout/LanguageSwitch";
 import { isActivePath } from "@/components/layout/MainNav";
 import { localizePath, stripLocale, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { companyNav, mediaNav, primaryNav, type NavItem } from "@/lib/navigation";
+import { companyNav, mediaNav, navLabel, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 /** Full-screen slide-in menu for phones and tablets (hidden on desktop). */
-export function MobileMenu({ locale, t }: { locale: Locale; t: Dictionary }) {
+export function MobileMenu({ locale, t, items }: { locale: Locale; t: Dictionary; items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const current = stripLocale(usePathname());
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -101,10 +101,10 @@ export function MobileMenu({ locale, t }: { locale: Locale; t: Dictionary }) {
 
               <nav aria-label={t.ui.mainNav} className="flex flex-col gap-6 px-4 pb-8">
                 <ul className="grid grid-cols-2 gap-1">
-                  {primaryNav.map((item) => (
+                  {items.map((item) => (
                     <li key={item.key}>
                       <Link href={localizePath(locale, item.href)} onClick={close} className={linkClass(item)}>
-                        {t.nav[item.key]}
+                        {navLabel(item, t)}
                       </Link>
                     </li>
                   ))}
@@ -114,7 +114,7 @@ export function MobileMenu({ locale, t }: { locale: Locale; t: Dictionary }) {
                   {[...mediaNav, ...companyNav].map((item) => (
                     <li key={item.key}>
                       <Link href={localizePath(locale, item.href)} onClick={close} className={linkClass(item)}>
-                        {t.nav[item.key]}
+                        {navLabel(item, t)}
                       </Link>
                     </li>
                   ))}

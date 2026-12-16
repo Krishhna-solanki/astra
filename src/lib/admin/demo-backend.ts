@@ -2,8 +2,8 @@
 
 import { can, canEditArticle, canManageUser, cardValid } from "@/lib/admin/permissions";
 import { createSeed, STORE_VERSION } from "@/lib/admin/seed";
-import type { ActivityEntry, AdminArticle, AdminState, AdminUser, IdDocType } from "@/types/admin";
-import { ActionError, GSTIN_RE, priceBreakdown, UPI_RE, type AdminBackend, type ArticleDraft, type RegistrationInput } from "./backend";
+import type { ActivityEntry, AdminArticle, AdminState, AdminUser, AdminVideo, IdDocType } from "@/types/admin";
+import { ActionError, GSTIN_RE, priceBreakdown, SHORT_MAX_SEC, UPI_RE, type AdminBackend, type ArticleDraft, type RegistrationInput, type VideoDraft } from "./backend";
 
 /**
  * DEMO BACKEND — used when no Supabase keys are configured.
@@ -96,6 +96,36 @@ function applyDraft(s: AdminState, article: AdminArticle, draft: ArticleDraft, u
   article.coverMediaId = draft.media.some((m) => m.id === draft.coverMediaId) ? draft.coverMediaId : undefined;
   if (can(user, "articles.publish")) article.flags = draft.flags;
   article.updatedAt = new Date().toISOString();
+}
+
+function applyVideo(s: AdminState, video: AdminVideo, d: VideoDraft) {
+  const slug = d.slug.trim().toLowerCase();
+  if (!d.hi.title.trim()) fail("title_required");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 100) fail("invalid_slug");
+  if (s.videos.some((v) => v.slug === slug && v.id !== video.id)) fail("slug_taken");
+  const url = d.url.trim();
+  if (!/^https:\/\//.test(url)) fail("invalid_url");
+  if (d.source === "youtube" && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//.test(url)) fail("invalid_url");
+  if (d.poster && !/^https:\/\//.test(d.poster)) fail("invalid_url");
+  if (d.format === "short" && (d.durationSec ?? 0) > SHORT_MAX_SEC) fail("short_too_long");
+  if (!video.publishedAt) video.slug = slug;
+  Object.assign(video, {
+    format: d.format,
+    category: d.category,
+    source: d.source,
+    url,
+    poster: d.poster || undefined,
+    durationSec: d.durationSec || undefined,
+    hi: { title: d.hi.title.trim(), description: d.hi.description.trim() },
+    en: d.en?.title.trim() ? { title: d.en.title.trim(), description: d.en.description.trim() } : undefined,
+    updatedAt: new Date().toISOString(),
+  });
+}
+const findVideo = (s: AdminState, id: string) => s.videos.find((x) => x.id === id) ?? fail("not_found");
+function requireVideoManager(s: AdminState) {
+  const user = me(s);
+  if (!can(user, "media.manage") || user.status !== "active") fail("forbidden");
+  return user;
 }
 
 /** Random 20-character code for the card's QR link (same format as the database). */
@@ -272,6 +302,46 @@ export const demoBackend: AdminBackend & {
       if (!ownDraft && !can(user, "articles.delete")) fail("forbidden");
       s.articles = s.articles.filter((a) => a.id !== id);
       log(s, { action: "article.delete", targetType: "article", targetId: id, details: { title: article.hi.title } });
+    });
+  },
+
+  /* ---- videos & Shorts ---- */
+  async saveVideo(id, draft) {
+    let out = id ?? "";
+    update((s) => {
+      const user = requireVideoManager(s);
+      let video: AdminVideo;
+      if (id) video = findVideo(s, id);
+      else {
+        out = nextId(s, "v");
+        const now = new Date().toISOString();
+        video = { ...draft, id: out, status: "draft", authorId: user.id, createdAt: now, updatedAt: now };
+        s.videos.unshift(video);
+      }
+      applyVideo(s, video, draft);
+      log(s, { action: id ? "video.save" : "video.create", targetType: "video", targetId: out, details: { title: video.hi.title } });
+    });
+    return out;
+  },
+  async setVideoStatus(id, status) {
+    update((s) => {
+      requireVideoManager(s);
+      const video = findVideo(s, id);
+      if (video.status === status) return;
+      video.status = status;
+      if (status === "published") video.publishedAt ??= new Date().toISOString();
+      video.updatedAt = new Date().toISOString();
+      const action = status === "published" ? "publish" : status === "archived" ? "archive" : "unpublish";
+      log(s, { action: `video.${action}`, targetType: "video", targetId: id, details: { title: video.hi.title } });
+    });
+  },
+  async deleteVideo(id) {
+    update((s) => {
+      const user = requireVideoManager(s);
+      const video = findVideo(s, id);
+      if (video.publishedAt && !can(user, "articles.delete")) fail("forbidden");
+      s.videos = s.videos.filter((v) => v.id !== id);
+      log(s, { action: "video.delete", targetType: "video", targetId: id, details: { title: video.hi.title } });
     });
   },
 

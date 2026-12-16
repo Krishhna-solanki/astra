@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { can, canWriteNews } from "@/lib/admin/permissions";
+import { isDemo } from "@/lib/admin/store";
 import { articles as siteArticles } from "@/lib/mock/home-data";
 import { cn } from "@/lib/utils";
 import type { AdminArticle, ArticleStatus } from "@/types/admin";
@@ -16,7 +17,7 @@ import { EmptyState, Input, Notice, PageHeader, Select } from "../ui";
 const PAGE_SIZE = 20;
 const TABS: (ArticleStatus | "all")[] = ["all", "draft", "pending", "changes_requested", "published", "rejected", "archived"];
 
-/** Slugs that exist on the public demo site (until Step 7 connects it to the database). */
+/** Demo mode: only these slugs exist on the website (its demo stories). With the database every published story is live. */
 const LIVE_SLUGS = new Set(siteArticles.map((a) => a.slug));
 
 export function ArticlesScreen() {
@@ -152,7 +153,7 @@ export function ArticlesScreen() {
                         </div>
                         <div className="flex items-center gap-3">
                           <ArticleStatusPill status={a.status} />
-                          {a.status === "published" && LIVE_SLUGS.has(a.slug) && (
+                          {a.status === "published" && (!isDemo || LIVE_SLUGS.has(a.slug)) && (
                             <a
                               href={`/news/${a.slug}`}
                               target="_blank"
@@ -186,9 +187,7 @@ export function ArticlesScreen() {
               </nav>
             )}
 
-            <Notice className="mt-6">
-              {L.siteNotice}
-            </Notice>
+            {isDemo && <Notice className="mt-6">{L.siteNotice}</Notice>}
           </>
         );
       }}

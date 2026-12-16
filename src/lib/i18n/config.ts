@@ -6,7 +6,7 @@
  * unprefixed URLs to the internal /hi route segment.
  *
  * Step 1 uses this only for interface labels (navigation, footer, buttons).
- * Bilingual article content and per-language SEO arrive in Step 7.
+ * Stories carry their own language (English falls back to Hindi per story); per-language SEO is Step 9.
  */
 export const locales = ["hi", "en"] as const;
 export type Locale = (typeof locales)[number];

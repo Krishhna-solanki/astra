@@ -5,7 +5,7 @@ import { ArticleListing, ArticleListingSkeleton } from "@/components/news/Articl
 import { ListingHeader } from "@/components/news/ListingHeader";
 import { NewsSidebar } from "@/components/news/NewsSidebar";
 import { Container } from "@/components/ui/Container";
-import { CATEGORY_SLUGS, categoryName, getTrending, isCategorySlug, listArticles } from "@/lib/data/news";
+import { CATEGORY_SLUGS, getCategoryName, getTrending, isCategorySlug, listArticles } from "@/lib/data/news";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 
@@ -17,7 +17,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/[category]">): Promise<Metadata> {
   const { lang, category } = await params;
   if (!hasLocale(lang) || !isCategorySlug(category)) return {};
-  const name = categoryName(category, lang);
+  const name = await getCategoryName(category, lang);
   const t = getDictionary(lang);
   return { title: name, description: `${name} — ${t.brand.full}` };
 }
@@ -27,8 +27,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const { lang, category } = await params;
   if (!hasLocale(lang) || !isCategorySlug(category)) notFound();
   const t = getDictionary(lang);
-  const name = categoryName(category, lang);
-  const [{ total }, trending] = await Promise.all([listArticles({ locale: lang, category }), getTrending(lang)]);
+  const [name, { total }, trending] = await Promise.all([getCategoryName(category, lang), listArticles({ locale: lang, category }), getTrending(lang)]);
   const basePath = localizePath(lang, `/${category}`);
 
   return (

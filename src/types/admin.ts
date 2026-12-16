@@ -1,5 +1,5 @@
 import type { CategorySlug } from "@/lib/routes";
-import type { MediaItem } from "@/types/article";
+import type { MediaItem, MediaSource } from "@/types/article";
 
 /**
  * Admin panel data model.
@@ -148,7 +148,7 @@ export interface ActivityEntry {
   actorId: string;
   /** Short machine-readable action, e.g. "article.publish". */
   action: string;
-  targetType: "article" | "user" | "media" | "category" | "payment" | "system";
+  targetType: "article" | "user" | "media" | "category" | "payment" | "video" | "system";
   targetId?: string;
   /** Facts for the message (title, name …); the text is built per language when shown. */
   details: { title?: string; name?: string; total?: number; role?: string };
@@ -171,12 +171,37 @@ export interface Person {
   role: Role;
 }
 
+/** "video": landscape clip with its own page. "short": vertical clip (≤ 3 min) for the Shorts feed. */
+export type VideoFormat = "video" | "short";
+export type VideoStatus = "draft" | "published" | "archived";
+
+/** A video or Short. The file is on Cloudinary or YouTube; only its link is stored. */
+export interface AdminVideo {
+  id: string;
+  slug: string;
+  format: VideoFormat;
+  status: VideoStatus;
+  category: string;
+  source: MediaSource;
+  url: string;
+  poster?: string;
+  durationSec?: number;
+  hi: { title: string; description: string };
+  en?: { title: string; description: string };
+  authorId: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
 export interface AdminState {
   version: number;
   sessionUserId: string | null;
   users: AdminUser[];
   articles: AdminArticle[];
   media: LibraryMedia[];
+  /** Videos and Shorts (only loaded for people who manage them). */
+  videos: AdminVideo[];
   categories: AdminCategory[];
   payments: Payment[];
   activity: ActivityEntry[];

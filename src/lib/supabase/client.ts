@@ -2,16 +2,14 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabaseKey as key, supabaseUrl as url } from "./config";
 
 /**
  * Browser Supabase client (session kept in cookies so server code can read it later).
  * Only the public URL and the publishable/anon key are used here — they are safe in the
  * browser because every table is protected by Row Level Security.
  */
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-export const isSupabaseConfigured = Boolean(url && key);
+export { isSupabaseConfigured };
 
 let client: SupabaseClient | null = null;
 

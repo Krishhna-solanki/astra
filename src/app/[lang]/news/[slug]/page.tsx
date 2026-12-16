@@ -11,13 +11,14 @@ import { NewsSidebar } from "@/components/news/NewsSidebar";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { getAllArticleSlugs, getArticle, getRelated, getTrending } from "@/lib/data/news";
+import { getArticle, getArticleSlugs, getRelated, getTrending } from "@/lib/data/news";
 import { formatDateTime } from "@/lib/format";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 
-export function generateStaticParams() {
-  return getAllArticleSlugs().map((slug) => ({ slug }));
+/** Pre-renders the newest stories; others render on their first visit and are then cached. */
+export async function generateStaticParams() {
+  return (await getArticleSlugs()).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/news/[slug]">): Promise<Metadata> {

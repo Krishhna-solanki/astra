@@ -14,7 +14,6 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { getHomepageData } from "@/lib/data/home";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
-import { primaryNav } from "@/lib/navigation";
 import type { NewsCardData } from "@/types/news";
 
 export default async function HomePage({ params }: PageProps<"/[lang]">) {
@@ -23,10 +22,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const t = getDictionary(lang);
   const data = await getHomepageData(lang);
   const href = (path: string) => localizePath(lang, path);
-  const sectionTitle = (slug: string) => {
-    const item = primaryNav.find((i) => i.href === `/${slug}`);
-    return item ? t.nav[item.key] : slug;
-  };
+  const sectionTitle = (slug: string) => data.names[slug] ?? slug;
 
   const [mpLead, ...mpRest] = data.sections.madhyaPradesh;
   const [videoLead, ...videoRest] = data.videos;
@@ -37,7 +33,14 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
       {/* ---------- Breaking news ticker ---------- */}
       <BreakingTicker items={data.breaking} t={t.home} />
 
+      {!data.featured && (
+        <Container className="py-16">
+          <p className="rounded-lg border border-dashed border-silver-300 p-10 text-center text-lg text-silver-600">{t.home.noStories}</p>
+        </Container>
+      )}
+
       {/* ---------- Lead story, top stories, latest ---------- */}
+      {data.featured && (
       <Container className="grid gap-8 py-6 lg:grid-cols-12 lg:py-8">
         <section aria-labelledby="top-stories" className="flex flex-col gap-6 lg:col-span-8">
           <h2 id="top-stories" className="sr-only">
@@ -58,6 +61,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           </ol>
         </section>
       </Container>
+      )}
 
       <Container>
         <AdSlot format="leaderboard" locale={lang} t={t.home} className="border-y border-silver-200 py-4" />
@@ -65,8 +69,9 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
 
       {/* ---------- Madhya Pradesh + sidebar (trending, ad) ---------- */}
       <Container className="grid gap-10 py-10 lg:grid-cols-12">
-        <section aria-label={t.nav.madhyaPradesh} className="flex flex-col gap-6 lg:col-span-8">
-          <SectionHeading title={t.nav.madhyaPradesh} href={href("/madhya-pradesh")} linkLabel={t.ui.viewAll} />
+        <section aria-label={sectionTitle("madhya-pradesh")} className="flex flex-col gap-6 lg:col-span-8">
+          {mpLead && <SectionHeading title={sectionTitle("madhya-pradesh")} href={href("/madhya-pradesh")} linkLabel={t.ui.viewAll} />}
+          {mpLead && (
           <div className="grid gap-6 md:grid-cols-2">
             {mpLead && <NewsCard article={mpLead} showExcerpt sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw" />}
             <ul className="flex flex-col divide-y divide-silver-200">
@@ -77,10 +82,12 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
               ))}
             </ul>
           </div>
-          <LocalStrip items={data.sections.local} title={t.nav.local} href={href("/local")} t={t} />
+          )}
+          <LocalStrip items={data.sections.local} title={sectionTitle("local")} href={href("/local")} t={t} />
         </section>
 
         <aside className="flex flex-col gap-8 lg:col-span-4">
+          {data.trending.length > 0 && (
           <section aria-label={t.home.trending} className="rounded-lg border border-silver-200 bg-paper-warm p-5">
             <SectionHeading title={t.home.trending} as="h2" />
             <ol className="mt-1 flex flex-col divide-y divide-silver-200">
@@ -91,11 +98,13 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
               ))}
             </ol>
           </section>
+          )}
           <AdSlot format="rectangle" locale={lang} t={t.home} className="lg:sticky lg:top-20" />
         </aside>
       </Container>
 
       {/* ---------- Video news (cinematic) ---------- */}
+      {videoLead && (
       <section aria-label={t.home.videoNews} className="surface-cinematic py-12 text-white">
         <Container className="flex flex-col gap-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -121,14 +130,18 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           </div>
         </Container>
       </section>
+      )}
 
       {/* ---------- India | Politics ---------- */}
+      {(data.sections.india.length > 0 || data.sections.politics.length > 0) && (
       <Container className="grid gap-10 py-12 lg:grid-cols-2">
-        <CategoryColumn title={t.nav.india} href={href("/india")} items={data.sections.india} t={t} />
-        <CategoryColumn title={t.nav.politics} href={href("/politics")} items={data.sections.politics} t={t} />
+        <CategoryColumn title={sectionTitle("india")} href={href("/india")} items={data.sections.india} t={t} />
+        <CategoryColumn title={sectionTitle("politics")} href={href("/politics")} items={data.sections.politics} t={t} />
       </Container>
+      )}
 
       {/* ---------- Astra Shorts preview ---------- */}
+      {data.shorts.length > 0 && (
       <section aria-label={t.home.shortsTitle} className="border-y border-silver-200 bg-paper-warm py-12">
         <Container className="grid gap-6 lg:grid-cols-[17rem_1fr] lg:gap-8">
           <div className="surface-cinematic flex flex-col overflow-hidden rounded-xl text-white max-lg:flex-row max-lg:items-center">
@@ -157,6 +170,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           </Button>
         </Container>
       </section>
+      )}
 
       {/* ---------- Category blocks ---------- */}
       <Container className="py-12">
@@ -190,6 +204,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
       </Container>
 
       {/* ---------- Photo gallery ---------- */}
+      {galleryLead && (
       <section aria-label={t.home.gallery} className="bg-silver-50 py-12">
         <Container className="flex flex-col gap-6">
           <SectionHeading title={t.home.gallery} href={href("/photos")} linkLabel={t.ui.viewAll} />
@@ -203,6 +218,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           </div>
         </Container>
       </section>
+      )}
 
       {/* ---------- Newsletter ---------- */}
       <section aria-label={t.home.newsletterTitle} className="surface-cinematic py-12 text-white">

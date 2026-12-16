@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { SmartImage as Image } from "@/components/ui/SmartImage";
 import { useState } from "react";
 import { Play } from "lucide-react";
 import { youTubeEmbedUrl, youTubeId, youTubeThumbnail } from "@/lib/video";

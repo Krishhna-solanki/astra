@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SmartImage as Image } from "@/components/ui/SmartImage";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { CinematicLogo } from "@/components/brand/CinematicLogo";
@@ -8,7 +8,7 @@ import type { ShortCardData } from "@/types/media";
 
 /**
  * Vertical (9:16) preview tile for an Astra Short. Opens the Shorts player
- * at this short (the player itself is built in Step 8).
+ * at this short (the vertical feed at /shorts).
  */
 export function ShortCard({ short, className }: { short: ShortCardData; className?: string }) {
   const href = `${localizePath(short.lang, "/shorts")}?v=${encodeURIComponent(short.id)}`;

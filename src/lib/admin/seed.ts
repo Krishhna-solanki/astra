@@ -1,6 +1,6 @@
 import { articles as siteArticles, type Tx } from "@/lib/mock/home-data";
 import { DEMO_VIDEO } from "@/lib/mock/article-details";
-import type { AdminArticle, AdminCategory, AdminState, AdminUser, Payment } from "@/types/admin";
+import type { AdminArticle, AdminCategory, AdminState, AdminUser, AdminVideo, Payment } from "@/types/admin";
 import type { MediaItem } from "@/types/article";
 
 /**
@@ -9,7 +9,7 @@ import type { MediaItem } from "@/types/article";
  * database in Step 5.
  */
 
-export const STORE_VERSION = 3;
+export const STORE_VERSION = 4;
 
 const DAY = 86_400_000;
 
@@ -215,7 +215,7 @@ export function createSeed(now = Date.now()): AdminState {
     };
   });
 
-  const photo = (seed: string) => `https://picsum.photos/seed/astra-${seed}/1200/750`;
+  const photo = (seed: string, w = 1200, h = 750) => `https://picsum.photos/seed/astra-${seed}/${w}/${h}`;
 
   /* Reporter submissions waiting in the workflow. */
   const workflow: AdminArticle[] = [
@@ -348,6 +348,52 @@ export function createSeed(now = Date.now()): AdminState {
     },
   ];
 
+  const video = (id: string, format: AdminVideo["format"], status: AdminVideo["status"], days: number, d: Partial<AdminVideo> & Pick<AdminVideo, "slug" | "category" | "hi">): AdminVideo => ({
+    id,
+    format,
+    status,
+    source: "upload",
+    url: DEMO_VIDEO.file,
+    authorId: "u-editor",
+    createdAt: iso(-days * DAY),
+    updatedAt: iso(-days * DAY),
+    publishedAt: status === "draft" ? undefined : iso(-days * DAY),
+    ...d,
+  });
+  const videos: AdminVideo[] = [
+    video("v-1", "video", "published", 1, {
+      slug: "ground-report-bundelkhand",
+      category: "madhya-pradesh",
+      source: "youtube",
+      url: DEMO_YOUTUBE,
+      durationSec: 504,
+      hi: { title: "ग्राउंड रिपोर्ट: सिंचाई के इंतज़ार में बुंदेलखंड के किसान", description: "डेमो के लिए सैंपल वीडियो।" },
+      en: { title: "Ground report: Bundelkhand farmers still waiting for irrigation", description: "Sample video for the demo." },
+    }),
+    video("v-2", "video", "draft", 0, {
+      slug: "assembly-highlights",
+      category: "politics",
+      poster: photo("v-assembly", 1280, 720),
+      durationSec: 347,
+      hi: { title: "विधानसभा में आज क्या हुआ? पूरे दिन की बड़ी बातें", description: "" },
+    }),
+    video("s-1", "short", "published", 1, {
+      slug: "metro-first-look",
+      category: "madhya-pradesh",
+      poster: photo("s-metro", 540, 960),
+      durationSec: 45,
+      hi: { title: "मेट्रो ट्रायल रन की पहली झलक", description: "" },
+      en: { title: "First look at the Metro trial run", description: "" },
+    }),
+    video("s-2", "short", "published", 2, {
+      slug: "cold-wave-alert",
+      category: "local",
+      poster: photo("s-cold", 540, 960),
+      durationSec: 38,
+      hi: { title: "शीतलहर: अगले 48 घंटे भारी", description: "" },
+    }),
+  ];
+
   return {
     version: STORE_VERSION,
     sessionUserId: null,
@@ -360,6 +406,7 @@ export function createSeed(now = Date.now()): AdminState {
       { id: "lib-4", type: "video", source: "upload", url: DEMO_VIDEO.file, title: "डेमो वीडियो (MP4)", addedBy: "u-admin", addedAt: iso(-9 * DAY) },
       { id: "lib-5", type: "video", source: "youtube", url: DEMO_YOUTUBE, title: "डेमो वीडियो (YouTube)", addedBy: "u-editor", addedAt: iso(-3 * DAY) },
     ],
+    videos,
     categories: categoriesSeed,
     payments,
     activity: [

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { localizePath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import type { NavItem } from "@/lib/navigation";
 
 /**
  * Three-tier header:
@@ -16,7 +17,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
  *  2. brand bar    — logo on the cinematic navy surface it was designed for
  *  3. category bar — white, sticky, with the brand stripe underneath
  */
-export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
+export function Header({ locale, t, nav }: { locale: Locale; t: Dictionary; nav: NavItem[] }) {
   const href = (path: string) => localizePath(locale, path);
 
   return (
@@ -63,7 +64,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
                 {t.nav.videos}
               </Button>
             </div>
-            <MobileMenu locale={locale} t={t} />
+            <MobileMenu locale={locale} t={t} items={nav} />
           </div>
         </Container>
       </header>
@@ -71,7 +72,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
       {/* 3. category bar */}
       <div className="sticky top-0 z-40 bg-white/95 shadow-[0_1px_0_0_var(--color-silver-200)] backdrop-blur supports-backdrop-filter:bg-white/85">
         <Container>
-          <MainNav locale={locale} t={t} />
+          <MainNav locale={locale} t={t} items={nav} />
         </Container>
         <div className="brand-stripe h-[3px]" aria-hidden="true" />
       </div>

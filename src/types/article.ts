@@ -32,10 +32,19 @@ export interface MediaItem {
   order: number;
 }
 
+/** Inline formatting from the editor: bold, italic, underline, strike, links, line breaks. */
+export type InlineMark = "b" | "i" | "u" | "s";
+export type Inline = { text: string; marks?: InlineMark[]; href?: string } | { br: true };
+
+/**
+ * `text` is always the plain text (reading time, summaries). `rich`, when present,
+ * carries the editor's formatting — built by a strict parser, never raw HTML.
+ */
 export type ArticleBlock =
-  | { type: "paragraph"; text: string }
-  | { type: "heading"; text: string }
-  | { type: "quote"; text: string; cite?: string }
+  | { type: "paragraph"; text: string; rich?: Inline[] }
+  | { type: "heading"; text: string; level?: 2 | 3; rich?: Inline[] }
+  | { type: "quote"; text: string; cite?: string; rich?: Inline[] }
+  | { type: "list"; ordered: boolean; items: Inline[][] }
   /** A single photo or video placed between paragraphs. */
   | { type: "media"; mediaId: string }
   /** Several photos shown as a gallery with a full-screen viewer. */

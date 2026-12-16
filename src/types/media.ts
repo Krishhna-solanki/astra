@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
 
-/** Summary of a video for listings (full model with Step 5/8). */
+/** Summary of a video for listings (built from src/lib/data/videos.ts). */
 export interface VideoCardData {
   slug: string;
   lang: Locale;

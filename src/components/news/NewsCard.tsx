@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SmartImage as Image } from "@/components/ui/SmartImage";
 import Link from "next/link";
 import { Clock, Images, Play, PlayCircle } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";

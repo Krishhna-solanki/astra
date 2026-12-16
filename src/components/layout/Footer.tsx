@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Container } from "@/components/ui/Container";
 import { localizePath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { companyNav, mediaNav, primaryNav, type NavItem } from "@/lib/navigation";
+import { companyNav, mediaNav, navLabel, type NavItem } from "@/lib/navigation";
 import { siteConfig, type SocialNetwork } from "@/lib/site";
 
 const socialLabels: Record<SocialNetwork, string> = {
@@ -14,9 +14,9 @@ const socialLabels: Record<SocialNetwork, string> = {
   whatsapp: "WhatsApp",
 };
 
-export function Footer({ locale, t }: { locale: Locale; t: Dictionary }) {
+export function Footer({ locale, t, nav }: { locale: Locale; t: Dictionary; nav: NavItem[] }) {
   const href = (path: string) => localizePath(locale, path);
-  const categories = primaryNav.filter((i) => i.href !== "/");
+  const categories = nav.filter((i) => i.href !== "/");
   // Only networks with a real URL are shown (configured in src/lib/site.ts).
   const socials = (Object.entries(siteConfig.social) as [SocialNetwork, string][]).filter(
     ([, url]) => url,
@@ -30,7 +30,7 @@ export function Footer({ locale, t }: { locale: Locale; t: Dictionary }) {
         {items.map((item) => (
           <li key={item.key}>
             <Link href={href(item.href)} className="text-white/75 transition-colors hover:text-white">
-              {t.nav[item.key]}
+              {navLabel(item, t)}
             </Link>
           </li>
         ))}

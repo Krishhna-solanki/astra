@@ -2,6 +2,7 @@ import type {
   AdminArticle,
   AdminCategory,
   AdminState,
+  AdminVideo,
   BillingSettings,
   IdDocType,
   LibraryMedia,
@@ -38,6 +39,8 @@ export type ErrorCode =
   | "duplicate_reference"
   | "invalid_gstin"
   | "invalid_upi"
+  | "invalid_url"
+  | "short_too_long"
   | "last_super_admin"
   | "otp_invalid"
   | "otp_rate"
@@ -55,6 +58,11 @@ export type ArticleDraft = Pick<
   AdminArticle,
   "slug" | "category" | "hi" | "en" | "tags" | "media" | "coverMediaId" | "flags"
 >;
+
+export type VideoDraft = Pick<AdminVideo, "slug" | "format" | "category" | "source" | "url" | "poster" | "durationSec" | "hi" | "en">;
+
+/** Longest Short (seconds) — same limit as the database. */
+export const SHORT_MAX_SEC = 180;
 
 export interface RegistrationInput {
   name: string;
@@ -92,6 +100,11 @@ export interface AdminBackend {
 
   addLibraryMedia(item: Omit<LibraryMedia, "id" | "addedBy" | "addedAt">): Promise<void>;
   removeLibraryMedia(id: string): Promise<void>;
+
+  /** Create (id null) or update a video/Short; returns its id. */
+  saveVideo(id: string | null, draft: VideoDraft): Promise<string>;
+  setVideoStatus(id: string, status: AdminVideo["status"]): Promise<void>;
+  deleteVideo(id: string): Promise<void>;
 
   updateCategory(slug: string, patch: Partial<Pick<AdminCategory, "hi" | "en" | "visible">>): Promise<void>;
   moveCategory(slug: string, direction: -1 | 1): Promise<void>;

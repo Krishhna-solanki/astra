@@ -85,6 +85,42 @@ For a local test without Supabase, `MEDIA_DEMO_UPLOADS=true` allows uploads in d
 
 Free plan: 1 GB file storage in Supabase — about 2,000 reporters at 2 small files each; deleting files after review keeps it low.
 
+## Website reads the database (Step 7)
+
+1. SQL Editor → run `supabase/migrations/20261217000000_public_news.sql` (after the first two migrations).
+2. That's it: with the Supabase keys in `.env.local` (and on the host), the website shows **published** stories from the
+   database. Without them it shows the demo stories.
+
+- Visitors read through database functions `news_cards`, `news_article`, `news_categories`: published stories only,
+  bylines as names only (no email, phone or user id). Drafts, pending and archived stories never reach the site.
+- English pages show a story in English only when its English text was written; otherwise the Hindi version.
+- The menu, footer and homepage blocks follow **Categories** in the admin panel (names, order, hidden).
+- Story text is the editor's HTML, turned into safe page elements by a strict whitelist parser (`src/lib/data/html.ts`,
+  `npm run test:html`): bold, italic, underline, strike, links, headings, lists and quotes. Anything else (scripts, iframes…)
+  is dropped.
+- Caching: database reads are cached by Next.js. Publishing, archiving, editing a live story or changing categories calls
+  `/api/revalidate` from the panel, so the site updates within seconds (a page pre-rendered at build may be served once more
+  while it rebuilds). If that call is missed, pages still refresh every 5 minutes.
+- Photos: Cloudinary uploads are resized by Cloudinary; photos linked from other sites are shown as they are.
+- Photo galleries on the homepage are still demo-only (no gallery table yet).
+
+## Videos and Astra Shorts (Step 8)
+
+1. SQL Editor → run `supabase/migrations/20261218000000_videos.sql` (after the Step 7 migration).
+2. Admin panel → **Videos & Shorts** (super admin, admin, editor): add a video or Short by uploading a file
+   (Cloudinary) or pasting a YouTube link, then publish.
+
+- Only the link is stored in the database (`videos` table); files stay on Cloudinary or YouTube.
+- **Video**: landscape, own page at `/videos/<slug>`, listed at `/videos` and on the homepage.
+- **Short**: vertical, up to 3:00 (checked in the panel and in the database), shown in the `/shorts` feed: one Short per
+  screen, scroll or swipe for the next, plays muted by itself, tap for sound or pause. The link (`/shorts?v=<slug>`)
+  follows the Short on screen, so sharing it opens the same Short. YouTube loads only when the reader presses play.
+- Address (slug) is fixed once published. A published item can be deleted only by admins with delete rights; editors
+  can unpublish or remove it from the site.
+- Posters: your own image, else Cloudinary's frame from the video, else the YouTube thumbnail.
+- Publishing, unpublishing, editing or deleting refreshes the site within seconds (same `/api/revalidate` as stories).
+- Without Supabase keys the site shows demo videos and Shorts.
+
 ## Structure
 
 ```
@@ -99,6 +135,8 @@ src/
       latest/               all news, newest first, ?page=N
       [category]/           category pages (/politics, /en/sports …)
       news/[slug]/          article page: text + any number of photos/videos
+      videos/, videos/[slug]/  video listing (?page=N) and video page
+      shorts/               Astra Shorts vertical feed (?v=<slug>)
       verify/[code]/        public reporter-card check (QR target, noindex)
       design-system/        Step 1 component showcase (noindex)
       not-found.tsx         branded 404
@@ -112,6 +150,7 @@ src/
     brand/CinematicLogo.tsx cinematic logo artwork — video/shorts, newsletter, house ads, poster fallback
     home/                   BreakingTicker, NewsletterSignup
     media/                  VideoCard, ShortCard, GalleryCard
+    video/ShortsFeed.tsx    Shorts player feed (autoplay in view, sound, share)
     ads/AdSlot.tsx          fixed-size ad placements (house ad until ads are booked)
     layout/                 Header, MainNav, MobileMenu, LanguageSwitch, Footer, TodayDate
     ui/                     Button, Badge, Container, SectionHeading
@@ -124,13 +163,16 @@ src/
     navigation.ts           site sections
     site.ts                 site settings (social links etc. → DB in Step 7)
     format.ts               IST date formatting
-    data/home.ts            homepage data access (demo now → Supabase in Step 7)
-    data/news.ts            articles, lists, related, trending (demo now → Supabase in Step 7)
+    data/home.ts            homepage data (stories from data/news.ts)
+    data/news.ts            articles, lists, related, trending, categories (database or demo)
+    data/videos.ts          videos and Shorts (database or demo)
     routes.ts               known sections/categories (proxy returns real 404 for others)
     video.ts                YouTube link helpers
     admin/                  permissions, i18n (hi/en panel text), backend interface, demo + Supabase backends, demo seed
     supabase/client.ts      browser Supabase client (reads .env.local)
     media/                  Cloudinary helpers (signature, optimised URLs, posters) and the browser upload
+    data/source.ts          news source interface: db-source.ts (Supabase, cached) or mock-source.ts (demo)
+    data/html.ts            editor HTML → safe article blocks
     card/render.ts          reporter card as PNG/PDF with QR (drawn in the browser)
     mock/                   demo content for the public site (replaced by the database in Step 7)
   types/                    article model (media items + body blocks), card shapes
