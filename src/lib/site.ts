@@ -7,7 +7,7 @@
  */
 export const siteConfig = {
   name: "Astra News Network",
-  /** Shown in the footer. Update yearly (or derive at build time in Step 9). */
+  /** Shown in the footer. Update once a year. */
   copyrightYear: 2026,
   nameHi: "अस्त्र न्यूज़ नेटवर्क",
   logo: {
@@ -21,6 +21,17 @@ export const siteConfig = {
     src: "/brand/astra-logo-cinematic.jpg",
     width: 1536,
     height: 1536,
+  },
+  /**
+   * Public contact details (Contact page). Only filled-in lines are shown;
+   * until then the page says the details are coming soon.
+   */
+  contact: {
+    email: "" as string,
+    phone: "" as string,
+    /** With country code, e.g. "+91 98765 43210". */
+    whatsapp: "" as string,
+    address: { hi: "" as string, en: "" as string },
   },
   social: {
     facebook: "",

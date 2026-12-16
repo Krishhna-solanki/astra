@@ -8,6 +8,7 @@ import { Container } from "@/components/ui/Container";
 import { CATEGORY_SLUGS, getCategoryName, getTrending, isCategorySlug, listArticles } from "@/lib/data/news";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { pageMetadata } from "@/lib/seo";
 
 /** Pre-render every category (in both languages via the [lang] layout). */
 export function generateStaticParams() {
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[category]
   if (!hasLocale(lang) || !isCategorySlug(category)) return {};
   const name = await getCategoryName(category, lang);
   const t = getDictionary(lang);
-  return { title: name, description: `${name} — ${t.brand.full}` };
+  return pageMetadata({ locale: lang, path: `/${category}`, title: name, description: `${name} — ${t.brand.full}` });
 }
 
 /** Category page: /politics, /sports, /en/india … */

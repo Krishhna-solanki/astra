@@ -2,8 +2,8 @@
 
 import { can, canEditArticle, canManageUser, cardValid } from "@/lib/admin/permissions";
 import { createSeed, STORE_VERSION } from "@/lib/admin/seed";
-import type { ActivityEntry, AdminArticle, AdminState, AdminUser, AdminVideo, IdDocType } from "@/types/admin";
-import { ActionError, GSTIN_RE, priceBreakdown, SHORT_MAX_SEC, UPI_RE, type AdminBackend, type ArticleDraft, type RegistrationInput, type VideoDraft } from "./backend";
+import type { ActivityEntry, AdminArticle, AdminEpaper, AdminState, AdminUser, AdminVideo, IdDocType } from "@/types/admin";
+import { ActionError, GSTIN_RE, priceBreakdown, SHORT_MAX_SEC, UPI_RE, EPAPER_PDF_RE, type AdminBackend, type ArticleDraft, type EpaperDraft, type RegistrationInput, type VideoDraft } from "./backend";
 
 /**
  * DEMO BACKEND — used when no Supabase keys are configured.
@@ -121,6 +121,26 @@ function applyVideo(s: AdminState, video: AdminVideo, d: VideoDraft) {
     updatedAt: new Date().toISOString(),
   });
 }
+/** Same checks as save_epaper in the database. */
+function applyEpaper(s: AdminState, ep: AdminEpaper, d: EpaperDraft) {
+  const date = d.date.trim();
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + "T00:00:00Z") : null;
+  const tomorrow = new Date(Date.now() + 5.5 * 3600_000 + 86400_000).toISOString().slice(0, 10);
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date || date < "2000-01-01" || date > tomorrow) fail("invalid_date");
+  if (!Number.isInteger(d.pages) || d.pages < 1 || d.pages > 200) fail("invalid_input");
+  const url = d.pdfUrl.trim();
+  if (!EPAPER_PDF_RE.test(url) && !url.startsWith("/demo/")) fail("invalid_url");
+  if (s.epapers.some((e) => e.date === date && e.id !== ep.id)) fail("edition_taken");
+  if (!ep.publishedAt) ep.date = date;
+  Object.assign(ep, {
+    pdfUrl: url,
+    pages: d.pages,
+    hi: { title: d.hi.title.trim().slice(0, 150) },
+    en: { title: d.en.title.trim().slice(0, 150) },
+    updatedAt: new Date().toISOString(),
+  });
+}
+const findEpaper = (s: AdminState, id: string) => s.epapers.find((x) => x.id === id) ?? fail("not_found");
 const findVideo = (s: AdminState, id: string) => s.videos.find((x) => x.id === id) ?? fail("not_found");
 function requireVideoManager(s: AdminState) {
   const user = me(s);
@@ -342,6 +362,46 @@ export const demoBackend: AdminBackend & {
       if (video.publishedAt && !can(user, "articles.delete")) fail("forbidden");
       s.videos = s.videos.filter((v) => v.id !== id);
       log(s, { action: "video.delete", targetType: "video", targetId: id, details: { title: video.hi.title } });
+    });
+  },
+
+  /* ---- e-paper ---- */
+  async saveEpaper(id, draft) {
+    let out = id ?? "";
+    update((s) => {
+      const user = requireVideoManager(s);
+      let ep: AdminEpaper;
+      if (id) ep = findEpaper(s, id);
+      else {
+        out = nextId(s, "e");
+        const now = new Date().toISOString();
+        ep = { ...draft, id: out, status: "draft", authorId: user.id, createdAt: now, updatedAt: now };
+        s.epapers.unshift(ep);
+      }
+      applyEpaper(s, ep, draft);
+      log(s, { action: id ? "epaper.save" : "epaper.create", targetType: "epaper", targetId: out, details: { date: ep.date } });
+    });
+    return out;
+  },
+  async setEpaperStatus(id, status) {
+    update((s) => {
+      requireVideoManager(s);
+      const ep = findEpaper(s, id);
+      if (ep.status === status) return;
+      ep.status = status;
+      if (status === "published") ep.publishedAt ??= new Date().toISOString();
+      ep.updatedAt = new Date().toISOString();
+      const action = status === "published" ? "publish" : status === "archived" ? "archive" : "unpublish";
+      log(s, { action: `epaper.${action}`, targetType: "epaper", targetId: id, details: { date: ep.date } });
+    });
+  },
+  async deleteEpaper(id) {
+    update((s) => {
+      const user = requireVideoManager(s);
+      const ep = findEpaper(s, id);
+      if (ep.publishedAt && !can(user, "articles.delete")) fail("forbidden");
+      s.epapers = s.epapers.filter((e) => e.id !== id);
+      log(s, { action: "epaper.delete", targetType: "epaper", targetId: id, details: { date: ep.date } });
     });
   },
 

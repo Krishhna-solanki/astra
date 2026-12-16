@@ -15,6 +15,16 @@ import { getHomepageData } from "@/lib/data/home";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
 import type { NewsCardData } from "@/types/news";
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { absoluteUrl, pageMetadata, publisherJsonLd } from "@/lib/seo";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  if (!hasLocale(lang)) return {};
+  const t = getDictionary(lang);
+  return { ...pageMetadata({ locale: lang, path: "/", title: t.brand.full, description: t.brand.about }), title: { absolute: `${t.brand.full} — ${t.brand.tagline}` } };
+}
 
 export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -30,6 +40,12 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
+      <JsonLd
+        data={[
+          { "@context": "https://schema.org", "@type": "WebSite", name: t.brand.full, url: absoluteUrl(href("/")), inLanguage: lang === "en" ? "en-IN" : "hi-IN" },
+          { "@context": "https://schema.org", ...publisherJsonLd() },
+        ]}
+      />
       {/* ---------- Breaking news ticker ---------- */}
       <BreakingTicker items={data.breaking} t={t.home} />
 

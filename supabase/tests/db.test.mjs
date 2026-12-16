@@ -290,5 +290,40 @@ const vlog = await as(superId, `select array_agg(distinct action) a from activit
 ok(["video.create", "video.publish", "video.archive", "video.delete"].every((a) => vlog.rows[0].a.includes(a)), "video actions logged");
 await expectError(as(null, `select news_video_json(v) from videos v`), "permission denied", "internal video helper not callable");
 
+console.log("13. E-paper and sitemap");
+const PDF = "https://res.cloudinary.com/demo/image/upload/v1/astra/epaper/ed-1.pdf";
+const edition = (date, extra = {}) => ({ date, pdfUrl: PDF, pages: 8, hi: { title: "सुबह का संस्करण" }, en: { title: "" }, ...extra });
+await expectError(as(rep2Id, `select save_epaper(null, $1)`, [edition("2026-12-10")]), "ASTRA:forbidden", "reporter cannot add an e-paper");
+const e1 = (await as(editorId, `select save_epaper(null, $1) id`, [edition("2026-12-10")])).rows[0].id;
+await expectError(as(editorId, `select save_epaper(null, $1)`, [edition("2026-12-10")]), "ASTRA:edition_taken", "one edition per date");
+await expectError(as(editorId, `select save_epaper(null, $1)`, [edition("2026-12-11", { pdfUrl: "https://evil.com/x.pdf" })]), "ASTRA:invalid_url", "PDF must be on Cloudinary");
+await expectError(as(editorId, `select save_epaper(null, $1)`, [edition("2026-12-11", { pdfUrl: "https://res.cloudinary.com/demo/image/upload/v1/a.jpg" })]), "ASTRA:invalid_url", "must be a PDF");
+await expectError(as(editorId, `select save_epaper(null, $1)`, [edition("2099-01-01")]), "ASTRA:invalid_date", "no far-future editions");
+await expectError(as(editorId, `select save_epaper(null, $1)`, [edition("2026-12-12", { pages: 0 })]), "ASTRA:invalid_input", "page count checked");
+ok((await as(null, `select news_epapers() j`)).rows[0].j.total === 0, "draft edition not public");
+ok((await as(null, `select count(*)::int n from epapers`)).rows[0].n === 0, "epapers table not readable by visitors");
+await as(editorId, `select set_epaper_status($1, 'published')`, [e1]);
+const eds = (await as(null, `select news_epapers() j`)).rows[0].j;
+ok(eds.total === 1 && eds.items[0].date === "2026-12-10" && eds.items[0].pages === 8 && eds.items[0].pdfUrl === PDF, "published edition listed");
+ok((await as(null, `select news_epaper('2026-12-10') j`)).rows[0].j?.titleHi === "सुबह का संस्करण", "edition by date");
+ok((await as(null, `select news_epaper('2026-13-45') j`)).rows[0].j === null && (await as(null, `select news_epaper('x') j`)).rows[0].j === null, "bad dates return nothing (no error)");
+await as(editorId, `select save_epaper($1, $2)`, [e1, edition("2026-12-09", { pages: 12 })]);
+ok((await as(null, `select news_epaper('2026-12-10') j`)).rows[0].j?.pages === 12, "published edition keeps its date when edited");
+await expectError(as(editorId, `select delete_epaper($1)`, [e1]), "ASTRA:forbidden", "editor cannot delete a published edition");
+
+const exists = async (k, v) => (await as(null, `select public_page_exists($1, $2) b`, [k, v])).rows[0].b;
+ok((await exists("news", "bus-stand")) && !(await exists("news", "still-a-draft")) && !(await exists("news", "nope")), "page check: published story yes, draft/missing no");
+ok(!(await exists("video", "ground-report")) && !(await exists("video", "metro-short")), "page check: archived video and Shorts have no video page");
+ok((await exists("epaper", "2026-12-10")) && !(await exists("epaper", "2026-12-11")) && !(await exists("other", "x")), "page check: edition by date; unknown kind no");
+const sm = (await as(null, `select news_sitemap() j`)).rows[0].j;
+const liveSlugs = (await as(null, `select news_cards(null, 100, 0) j`)).rows[0].j.items.map((i) => i.slug);
+ok(sm.articles.map((a) => a.slug).join() === liveSlugs.join() && sm.articles.find((a) => a.slug === "bus-stand")?.titleEn === "New bus stand opens in Sagar",
+  `sitemap: exactly the published stories (${liveSlugs}), English title when written`);
+ok(sm.videos.length === 0 && sm.epapers.length === 1 && sm.epapers[0].date === "2026-12-10", "sitemap: videos and editions");
+ok(!JSON.stringify(sm).includes("still-a-draft") && !JSON.stringify(sm).includes(editorId), "sitemap: no drafts, no user ids");
+await as(superId, `select delete_epaper($1)`, [e1]);
+const elog = await as(superId, `select array_agg(distinct action) a from activity_log where target_type = 'epaper'`);
+ok(["epaper.create", "epaper.save", "epaper.publish", "epaper.delete"].every((a) => elog.rows[0].a.includes(a)), "e-paper actions logged");
+
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

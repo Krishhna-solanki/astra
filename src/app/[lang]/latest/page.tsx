@@ -8,12 +8,13 @@ import { Container } from "@/components/ui/Container";
 import { getTrending, listArticles } from "@/lib/data/news";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/latest">): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
   const t = getDictionary(lang);
-  return { title: t.listing.latestTitle, description: t.listing.latestIntro };
+  return pageMetadata({ locale: lang, path: "/latest", title: t.listing.latestTitle, description: t.listing.latestIntro });
 }
 
 /** All news, newest first. */

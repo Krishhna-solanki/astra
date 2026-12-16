@@ -11,6 +11,9 @@ import { getVideo, getVideoSlugs, listVideos, toVideoCard } from "@/lib/data/vid
 import { formatDateTime } from "@/lib/format";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { absoluteUrl, isoDuration, pageMetadata, publisherJsonLd } from "@/lib/seo";
+import { youTubeEmbedUrl, youTubeId } from "@/lib/video";
 
 /** Pre-renders the newest videos; others render on their first visit and are then cached. */
 export async function generateStaticParams() {
@@ -22,8 +25,16 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/videos/[sl
   if (!hasLocale(lang)) return {};
   const video = await getVideo(slug, lang);
   if (!video) return {};
-  // Full SEO (canonical, hreflang, VideoObject schema) is Step 9.
-  return { title: video.title, description: video.description };
+  const en = await getVideo(slug, "en");
+  return pageMetadata({
+    locale: lang,
+    path: `/videos/${slug}`,
+    title: video.title,
+    description: video.description ?? video.title,
+    languages: en?.lang === "en" ? ["hi", "en"] : ["hi"],
+    image: video.poster ? { url: video.poster, alt: video.title } : undefined,
+    type: "video.other",
+  });
 }
 
 export default async function VideoPage({ params }: PageProps<"/[lang]/videos/[slug]">) {
@@ -38,8 +49,25 @@ export default async function VideoPage({ params }: PageProps<"/[lang]/videos/[s
   const more = (await listVideos({ locale: lang, pageSize: 9 })).items.filter((v) => v.slug !== video.slug).slice(0, 8);
   const categoryHref = localizePath(video.lang, `/${video.category.slug}`);
 
+  const ytId = video.source === "youtube" ? youTubeId(video.url) : null;
+
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "VideoObject",
+          name: video.title,
+          description: video.description || video.title,
+          thumbnailUrl: video.poster ? [absoluteUrl(video.poster)] : [absoluteUrl("/brand/astra-logo-cinematic.jpg")],
+          uploadDate: video.publishedAt,
+          duration: isoDuration(video.durationSec),
+          inLanguage: video.lang === "en" ? "en-IN" : "hi-IN",
+          ...(ytId ? { embedUrl: youTubeEmbedUrl(ytId).replace("?autoplay=1&", "?") } : { contentUrl: video.url }),
+          url: absoluteUrl(localizePath(video.lang, `/videos/${video.slug}`)),
+          publisher: publisherJsonLd(),
+        }}
+      />
       <section className="surface-cinematic pt-6 pb-10 text-white lg:pt-8">
         <Container>
           <div className="mx-auto flex max-w-5xl flex-col gap-6">

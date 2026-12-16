@@ -1,5 +1,6 @@
 import { articles as siteArticles, type Tx } from "@/lib/mock/home-data";
 import { DEMO_VIDEO } from "@/lib/mock/article-details";
+import { DEMO_EPAPER } from "@/lib/mock/epaper";
 import type { AdminArticle, AdminCategory, AdminState, AdminUser, AdminVideo, Payment } from "@/types/admin";
 import type { MediaItem } from "@/types/article";
 
@@ -9,7 +10,7 @@ import type { MediaItem } from "@/types/article";
  * database in Step 5.
  */
 
-export const STORE_VERSION = 4;
+export const STORE_VERSION = 5;
 
 const DAY = 86_400_000;
 
@@ -407,6 +408,19 @@ export function createSeed(now = Date.now()): AdminState {
       { id: "lib-5", type: "video", source: "youtube", url: DEMO_YOUTUBE, title: "डेमो वीडियो (YouTube)", addedBy: "u-editor", addedAt: iso(-3 * DAY) },
     ],
     videos,
+    epapers: DEMO_EPAPER.editions.map((e, i) => ({
+      id: `e-${i + 1}`,
+      date: e.date,
+      status: "published" as const,
+      pdfUrl: DEMO_EPAPER.pdfUrl,
+      pages: DEMO_EPAPER.pages,
+      hi: { title: e.hi },
+      en: { title: e.en },
+      authorId: "u-editor",
+      createdAt: `${e.date}T00:30:00.000Z`,
+      updatedAt: `${e.date}T00:30:00.000Z`,
+      publishedAt: `${e.date}T00:30:00.000Z`,
+    })),
     categories: categoriesSeed,
     payments,
     activity: [

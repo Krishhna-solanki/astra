@@ -32,7 +32,7 @@ const vid = "https://res.cloudinary.com/astra/video/upload/v1712345678/astra/u/a
 ok(videoPoster(vid) === "https://res.cloudinary.com/astra/video/upload/so_1,f_jpg,q_auto,c_limit,w_1280/astra/u/abc/clip.jpg", "video poster URL");
 ok(videoPoster(img) === null && videoPoster("https://example.com/a.mp4") === null, "no poster for images or other hosts");
 
-ok(kindOf("image/webp") === "image" && kindOf("video/mp4") === "video" && kindOf("application/pdf") === null, "file types sorted into image / video / rejected");
+ok(kindOf("image/webp") === "image" && kindOf("video/mp4") === "video" && kindOf("application/pdf") === "pdf" && kindOf("text/html") === null, "file types sorted into image / video / pdf / rejected");
 
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

@@ -7,6 +7,7 @@ import { getCategories } from "@/lib/data/news";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { categoryNav } from "@/lib/navigation";
 import { fontVariables } from "@/lib/fonts";
+import { DEFAULT_IMAGE, indexingEnabled, siteUrl } from "@/lib/seo";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -24,6 +25,14 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     },
     description: t.brand.about,
     applicationName: "Astra News Network",
+    metadataBase: new URL(siteUrl),
+    // Until the real domain is live (SEARCH_INDEXING=on), no page may be indexed.
+    robots: indexingEnabled
+      ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } }
+      : { index: false, follow: false },
+    openGraph: { siteName: t.brand.full, locale: lang === "en" ? "en_IN" : "hi_IN", images: [DEFAULT_IMAGE] },
+    twitter: { card: "summary" },
+    formatDetection: { telephone: false, email: false, address: false },
   };
 }
 

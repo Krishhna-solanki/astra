@@ -8,6 +8,7 @@ import type {
   ActivityEntry,
   AdminArticle,
   AdminVideo,
+  AdminEpaper,
   AdminState,
   AdminUser,
   ArticleTranslation,
@@ -28,6 +29,7 @@ import { ActionError, type AdminBackend, type ArticleDraft, type ErrorCode, type
 
 const ARTICLE_LIMIT = 500;
 const VIDEO_LIMIT = 300;
+const EPAPER_LIMIT = 120;
 const ACTIVITY_LIMIT = 300;
 
 let state: AdminState | null = null;
@@ -124,6 +126,22 @@ function mapMedia(m: any): MediaItem {
   };
 }
 
+function mapEpaper(e: any): AdminEpaper {
+  return {
+    id: e.id,
+    date: e.edition_date,
+    status: e.status,
+    pdfUrl: e.pdf_url,
+    pages: e.pages,
+    hi: { title: e.title_hi },
+    en: { title: e.title_en },
+    authorId: e.author_id,
+    createdAt: e.created_at,
+    updatedAt: e.updated_at,
+    publishedAt: e.published_at ?? undefined,
+  };
+}
+
 function mapVideo(v: any): AdminVideo {
   return {
     id: v.id,
@@ -186,6 +204,7 @@ function emptyState(): AdminState {
     articles: [],
     media: [],
     videos: [],
+    epapers: [],
     categories: [],
     payments: [],
     activity: [],
@@ -211,7 +230,7 @@ async function loadState(): Promise<AdminState> {
   let articleQuery = sb.from("articles").select(LIST_COLUMNS).order("updated_at", { ascending: false }).limit(ARTICLE_LIMIT);
   if (!can(meUser, "articles.viewAll")) articleQuery = articleQuery.eq("author_id", uid);
 
-  const [articles, people, library, categories, payments, activity, settings, videos] = await Promise.all([
+  const [articles, people, library, categories, payments, activity, settings, videos, epapers] = await Promise.all([
     articleQuery,
     sb.from("people").select("id,name,role"),
     sb.from("media_library").select("*").order("added_at", { ascending: false }),
@@ -224,8 +243,11 @@ async function loadState(): Promise<AdminState> {
     can(meUser, "media.manage")
       ? sb.from("videos").select("*").order("updated_at", { ascending: false }).limit(VIDEO_LIMIT)
       : Promise.resolve({ data: [], error: null }),
+    can(meUser, "media.manage")
+      ? sb.from("epapers").select("*").order("edition_date", { ascending: false }).limit(EPAPER_LIMIT)
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const r of [articles, people, library, categories, payments, activity, settings, videos]) dbError(r.error as PostgrestError | null);
+  for (const r of [articles, people, library, categories, payments, activity, settings, videos, epapers]) dbError(r.error as PostgrestError | null);
 
   return {
     version: 0,
@@ -237,6 +259,7 @@ async function loadState(): Promise<AdminState> {
       (m: any): LibraryMedia => ({ id: m.id, type: m.type, source: m.source, url: m.url, title: m.title, addedBy: m.added_by, addedAt: m.added_at }),
     ),
     videos: ((videos.data ?? []) as any[]).map(mapVideo),
+    epapers: ((epapers.data ?? []) as any[]).map(mapEpaper),
     categories: (categories.data ?? []).map((c: any) => ({ slug: c.slug, hi: c.name_hi, en: c.name_en, visible: c.visible })),
     payments: (payments.data ?? []).map(
       (p: any): Payment => ({
@@ -482,6 +505,26 @@ export const supabaseBackend: AdminBackend & {
     change(async () => {
       const live = state?.videos.find((v) => v.id === id)?.status === "published";
       await rpc("delete_video", { p_id: id });
+      if (live) refreshSite("news");
+    }),
+
+  /* ---- e-paper ---- */
+  saveEpaper: (id, d) =>
+    change(async () => {
+      const live = !!id && state?.epapers.find((e) => e.id === id)?.status === "published";
+      const newId = String(await rpc("save_epaper", { p_id: id, p: { date: d.date, pdfUrl: d.pdfUrl, pages: d.pages, hi: d.hi, en: d.en } }));
+      if (live) refreshSite("news");
+      return newId;
+    }),
+  setEpaperStatus: (id, status) =>
+    change(async () => {
+      await rpc("set_epaper_status", { p_id: id, p_status: status });
+      refreshSite("news");
+    }),
+  deleteEpaper: (id) =>
+    change(async () => {
+      const live = state?.epapers.find((e) => e.id === id)?.status === "published";
+      await rpc("delete_epaper", { p_id: id });
       if (live) refreshSite("news");
     }),
 

@@ -6,12 +6,13 @@ import { ShortsFeed, ShortsFeedSkeleton, type FeedShort } from "@/components/vid
 import { clock, getShorts } from "@/lib/data/videos";
 import { hasLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/shorts">): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
   const t = getDictionary(lang);
-  return { title: t.home.shortsTitle, description: t.home.shortsIntro };
+  return pageMetadata({ locale: lang, path: "/shorts", title: t.home.shortsTitle, description: t.home.shortsIntro });
 }
 
 /** Astra Shorts: vertical feed of short videos, newest first. ?v=<slug> opens one Short. */

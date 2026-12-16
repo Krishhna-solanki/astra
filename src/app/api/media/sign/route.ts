@@ -5,6 +5,7 @@ import { ALLOWED_FORMATS, signParams, type SignedUpload, type UploadErrorCode, t
  * POST /api/media/sign
  *   { action: "status" }                 → { enabled: true } | { enabled: false, error }
  *   { action: "sign", kind: "image" }    → SignedUpload  (the browser then uploads straight to Cloudinary)
+ *   kind "pdf" (e-paper) is signed only for staff who manage media.
  *
  * The API secret never leaves the server. With the database connected only
  * active (approved, not suspended) accounts get a signature. Without the
@@ -22,7 +23,7 @@ function config() {
 }
 
 /** Who is asking: a user id, "demo", or an error code. */
-async function caller(request: Request): Promise<{ id: string } | { error: UploadErrorCode; status: number }> {
+async function caller(request: Request, kind?: string): Promise<{ id: string } | { error: UploadErrorCode; status: number }> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) {
@@ -39,6 +40,10 @@ async function caller(request: Request): Promise<{ id: string } | { error: Uploa
   // Read through RLS as that user: their own profile row.
   const { data: profile } = await sb.from("profiles").select("status").eq("id", data.user.id).maybeSingle();
   if (profile?.status !== "active") return { error: "account_inactive", status: 403 };
+  if (kind === "pdf") {
+    const { data: allowed } = await sb.rpc("has_permission", { perm: "media.manage" });
+    if (allowed !== true) return { error: "forbidden", status: 403 };
+  }
   return { id: data.user.id };
 }
 
@@ -55,16 +60,16 @@ export async function POST(request: Request) {
   const cfg = config();
   if (!cfg) return status ? Response.json({ enabled: false, error: "not_configured" }) : fail("not_configured", 503);
 
-  const who = await caller(request);
+  const who = await caller(request, body.kind);
   if ("error" in who) return status ? Response.json({ enabled: false, error: who.error }) : fail(who.error, who.status);
 
   if (status) return Response.json({ enabled: true });
-  if (body.action !== "sign" || (body.kind !== "image" && body.kind !== "video")) return fail("invalid_input", 400);
+  if (body.action !== "sign" || (body.kind !== "image" && body.kind !== "video" && body.kind !== "pdf")) return fail("invalid_input", 400);
 
   const kind: UploadKind = body.kind;
   const params = {
     timestamp: String(Math.floor(Date.now() / 1000)),
-    folder: who.id === "demo" ? "astra/demo" : `astra/u/${who.id}`,
+    folder: who.id === "demo" ? "astra/demo" : kind === "pdf" ? "astra/epaper" : `astra/u/${who.id}`,
     allowed_formats: ALLOWED_FORMATS[kind],
   };
   const signed: SignedUpload = {

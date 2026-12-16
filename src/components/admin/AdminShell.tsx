@@ -4,6 +4,7 @@ import {
   Activity,
   BadgeCheck,
   Clapperboard,
+  Newspaper,
   ClipboardCheck,
   CreditCard,
   ExternalLink,
@@ -54,6 +55,7 @@ const NAV: NavEntry[] = [
   },
   { href: "/admin/media", label: (t) => t.nav.media, icon: ImageIcon, permission: "media.manage" },
   { href: "/admin/videos", label: (t) => t.nav.videos, icon: Clapperboard, permission: "media.manage" },
+  { href: "/admin/epaper", label: (t) => t.nav.epaper, icon: Newspaper, permission: "media.manage" },
   { href: "/admin/categories", label: (t) => t.nav.categories, icon: FolderTree, permission: "categories.manage" },
   {
     href: "/admin/users",

@@ -3,6 +3,7 @@ import type {
   AdminCategory,
   AdminState,
   AdminVideo,
+  AdminEpaper,
   BillingSettings,
   IdDocType,
   LibraryMedia,
@@ -41,6 +42,8 @@ export type ErrorCode =
   | "invalid_upi"
   | "invalid_url"
   | "short_too_long"
+  | "invalid_date"
+  | "edition_taken"
   | "last_super_admin"
   | "otp_invalid"
   | "otp_rate"
@@ -58,6 +61,11 @@ export type ArticleDraft = Pick<
   AdminArticle,
   "slug" | "category" | "hi" | "en" | "tags" | "media" | "coverMediaId" | "flags"
 >;
+
+export type EpaperDraft = Pick<AdminEpaper, "date" | "pdfUrl" | "pages" | "hi" | "en">;
+
+/** Cloudinary PDF link (the e-paper must be uploaded there so its pages can be shown as pictures). */
+export const EPAPER_PDF_RE = /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/.+\.pdf$/;
 
 export type VideoDraft = Pick<AdminVideo, "slug" | "format" | "category" | "source" | "url" | "poster" | "durationSec" | "hi" | "en">;
 
@@ -105,6 +113,9 @@ export interface AdminBackend {
   saveVideo(id: string | null, draft: VideoDraft): Promise<string>;
   setVideoStatus(id: string, status: AdminVideo["status"]): Promise<void>;
   deleteVideo(id: string): Promise<void>;
+  saveEpaper(id: string | null, draft: EpaperDraft): Promise<string>;
+  setEpaperStatus(id: string, status: AdminEpaper["status"]): Promise<void>;
+  deleteEpaper(id: string): Promise<void>;
 
   updateCategory(slug: string, patch: Partial<Pick<AdminCategory, "hi" | "en" | "visible">>): Promise<void>;
   moveCategory(slug: string, direction: -1 | 1): Promise<void>;

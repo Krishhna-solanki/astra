@@ -57,9 +57,9 @@ export function StatTile({ label, value, tone = "navy", hint }: { label: string;
 }
 
 /** Activity entry text in the chosen language. */
-export function activityText(t: AdminDict, action: string, details: { title?: string; name?: string; total?: number; role?: string }, money: (n: number) => string) {
+export function activityText(t: AdminDict, action: string, details: { title?: string; name?: string; total?: number; role?: string; date?: string }, money: (n: number) => string) {
   const base = t.activity.actions[action] ?? action;
-  const subject = details.title ?? details.name;
+  const subject = details.title ?? details.name ?? details.date;
   const extra = details.total != null ? ` · ${money(details.total)}` : details.role ? ` · ${t.role[details.role as keyof AdminDict["role"]] ?? details.role}` : "";
   return subject ? `${base}: ${subject}${extra}` : `${base}${extra}`;
 }

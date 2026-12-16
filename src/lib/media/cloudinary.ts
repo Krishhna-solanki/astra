@@ -6,28 +6,36 @@
  * The public id, size variants and video posters are all derived from that URL.
  */
 
-export type UploadKind = "image" | "video";
+/** "pdf" is the e-paper: stored by Cloudinary as an image resource, so each page can be shown as a picture. */
+export type UploadKind = "image" | "video" | "pdf";
 
-/** Free-plan upload limits (per file). */
+/** Free-plan upload limits (per file). A PDF counts as an image: 10 MB. */
 export const MAX_BYTES: Record<UploadKind, number> = {
   image: 10 * 1024 * 1024,
   video: 100 * 1024 * 1024,
+  pdf: 10 * 1024 * 1024,
 };
 
 export const ACCEPT: Record<UploadKind, string[]> = {
   image: ["image/jpeg", "image/png", "image/webp", "image/gif"],
   video: ["video/mp4", "video/webm", "video/quicktime"],
+  pdf: ["application/pdf"],
 };
 
 /** Formats Cloudinary will accept for each kind (signed, so the browser can't change them). */
 export const ALLOWED_FORMATS: Record<UploadKind, string> = {
   image: "jpg,jpeg,png,webp,gif",
   video: "mp4,webm,mov",
+  pdf: "pdf",
 };
+
+/** Cloudinary upload endpoint for each kind. */
+export const RESOURCE_TYPE: Record<UploadKind, "image" | "video"> = { image: "image", video: "video", pdf: "image" };
 
 export function kindOf(mime: string): UploadKind | null {
   if (ACCEPT.image.includes(mime)) return "image";
   if (ACCEPT.video.includes(mime)) return "video";
+  if (ACCEPT.pdf.includes(mime)) return "pdf";
   return null;
 }
 
@@ -77,6 +85,13 @@ export function videoPoster(url: string, width = 1280) {
   return `https://res.cloudinary.com/${p.cloud}/video/upload/so_1,f_jpg,q_auto,c_limit,w_${width}/${p.publicId}.jpg`;
 }
 
+/** One page of a Cloudinary PDF as an optimised picture (page counts from 1). */
+export function pdfPage(url: string, page: number, width = 1400) {
+  const p = parseCloudinaryUrl(url);
+  if (!p || p.kind !== "image") return null;
+  return `https://res.cloudinary.com/${p.cloud}/image/upload/pg_${Math.max(1, Math.floor(page))},f_auto,q_auto,c_limit,w_${width}/${p.publicId}.jpg`;
+}
+
 /** Parameters the server signs; the browser sends them with the file. */
 export interface SignedUpload {
   cloudName: string;
@@ -108,5 +123,6 @@ export type UploadErrorCode =
   | "demo_disabled"
   | "not_signed_in"
   | "account_inactive"
+  | "forbidden"
   | "invalid_input"
   | "upload_failed";

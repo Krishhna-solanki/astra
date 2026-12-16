@@ -8,6 +8,7 @@ import { Container } from "@/components/ui/Container";
 import { listVideos, toVideoCard } from "@/lib/data/videos";
 import { hasLocale, localizePath, type Locale } from "@/lib/i18n/config";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
+import { pageMetadata } from "@/lib/seo";
 
 const PAGE_SIZE = 12;
 
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/videos">):
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
   const t = getDictionary(lang);
-  return { title: t.home.videoNews, description: t.home.videoIntro };
+  return pageMetadata({ locale: lang, path: "/videos", title: t.home.videoNews, description: t.home.videoIntro });
 }
 
 /** All published videos, newest first (Shorts have their own feed). */

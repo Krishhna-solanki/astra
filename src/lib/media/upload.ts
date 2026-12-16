@@ -1,7 +1,7 @@
 "use client";
 
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
-import { MAX_BYTES, kindOf, videoPoster, type SignedUpload, type UploadErrorCode, type UploadKind } from "./cloudinary";
+import { MAX_BYTES, RESOURCE_TYPE, kindOf, videoPoster, type SignedUpload, type UploadErrorCode, type UploadKind } from "./cloudinary";
 
 /** Browser side of uploads: ask our server for a signature, then send the file straight to Cloudinary. */
 
@@ -23,6 +23,8 @@ export interface UploadedMedia {
   height?: number;
   /** Seconds (videos; reported by Cloudinary). */
   duration?: number;
+  /** Page count (PDFs; reported by Cloudinary). */
+  pages?: number;
   bytes: number;
 }
 
@@ -64,7 +66,8 @@ export function uploadStatus(): Promise<UploadErrorCode | null> {
 /** Check type and size before anything is sent. */
 export function checkFile(file: File, only?: UploadKind): UploadKind {
   const kind = kindOf(file.type);
-  if (!kind || (only && kind !== only)) throw new UploadError("file_type");
+  // PDFs only where a PDF is asked for (the e-paper), never into the photo/video library.
+  if (!kind || (only && kind !== only) || (kind === "pdf" && only !== "pdf")) throw new UploadError("file_type");
   if (file.size > MAX_BYTES[kind]) throw new UploadError("too_large", String(MAX_BYTES[kind] / 1048576));
   return kind;
 }
@@ -82,7 +85,7 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void,
 
   const result = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/${kind}/upload`);
+    xhr.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/${RESOURCE_TYPE[kind]}/upload`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       let json: Record<string, unknown> = {};
@@ -107,6 +110,7 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void,
     width: typeof result.width === "number" ? result.width : undefined,
     height: typeof result.height === "number" ? result.height : undefined,
     duration: typeof result.duration === "number" ? result.duration : undefined,
+    pages: typeof result.pages === "number" ? result.pages : undefined,
     bytes: typeof result.bytes === "number" ? result.bytes : file.size,
   };
 }

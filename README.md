@@ -121,6 +121,41 @@ Free plan: 1 GB file storage in Supabase — about 2,000 reporters at 2 small fi
 - Publishing, unpublishing, editing or deleting refreshes the site within seconds (same `/api/revalidate` as stories).
 - Without Supabase keys the site shows demo videos and Shorts.
 
+## E-paper, About, Contact and search (Step 9)
+
+1. SQL Editor → run `supabase/migrations/20261219000000_epaper_seo.sql` (after the Step 8 migration).
+2. Cloudinary → Settings → Security → turn on **Allow delivery of PDF and ZIP files**. Free accounts block PDFs
+   until this is on; without it the e-paper pages and the download button show nothing.
+3. Admin panel → **E-paper** (super admin, admin, editor): pick the date, upload the day's PDF, publish.
+
+- One edition per date. Dates up to tomorrow are allowed; the date is fixed once published.
+- The PDF stays on Cloudinary (free plan: up to **10 MB** per PDF). Only its link and page count are stored.
+- `/epaper` shows the latest edition and past editions; `/epaper/<date>` shows every page as an image
+  (Cloudinary turns each PDF page into a picture), with download and open-PDF buttons.
+- Demo PDF (no database): `public/demo/epaper-sample.pdf`, rebuilt with `node scripts/make-demo-epaper.mjs`.
+- **About** (`/about`) and **Contact** (`/contact`) use placeholder text. Put the real email, phone, WhatsApp and
+  address in `contact` in `src/lib/site.ts`; Contact shows only the details that are filled in.
+
+**Search engines (SEO)**
+
+- Every page has a title, description, canonical link, Hindi/English alternates (`hreflang`) and share previews
+  (Open Graph). Stories add `NewsArticle` data, videos add `VideoObject` data, the homepage adds the publisher.
+- `/sitemap.xml`, `/news-sitemap.xml` (Google News: stories from the last 2 days) and `/robots.txt` are generated
+  from the database.
+- Unknown addresses return a real 404. The site remembers a missing page for 15 seconds, so a story opened just
+  before publishing can show 404 for up to 15 seconds. On a freshly started server, the first missing page per
+  language can answer 200 once; that page is still the not-found page and is marked `noindex`.
+- Two settings on the host (not needed locally):
+
+  | Variable | Value | When |
+  |---|---|---|
+  | `NEXT_PUBLIC_SITE_URL` | `https://your-domain` | as soon as the domain is bought |
+  | `SEARCH_INDEXING` | `on` | only on the real live domain |
+
+  Until `SEARCH_INDEXING=on` is set, every page is `noindex` and `robots.txt` blocks all crawlers, so test or preview
+  copies never show up in Google. After going live: add the site to Google Search Console, submit both sitemaps,
+  then apply to Google News (Publisher Center).
+
 ## Structure
 
 ```
@@ -137,13 +172,16 @@ src/
       news/[slug]/          article page: text + any number of photos/videos
       videos/, videos/[slug]/  video listing (?page=N) and video page
       shorts/               Astra Shorts vertical feed (?v=<slug>)
+      epaper/, epaper/[date]/  e-paper editions (latest + archive) and one edition's pages
+      about/, contact/      About Us and Contact pages (details in lib/site.ts)
       verify/[code]/        public reporter-card check (QR target, noindex)
       design-system/        Step 1 component showcase (noindex)
       not-found.tsx         branded 404
       [...rest]/            sends unbuilt URLs to the 404
+    sitemap.ts, robots.ts, news-sitemap.xml/  search engine files
     admin/                  newsroom panel — own root layout, Hindi, noindex, no language prefix
       login/, register/     demo login · reporter registration (ID: masked Aadhaar optional)
-      (panel)/              dashboard, articles (+editor), approvals, media, categories,
+      (panel)/              dashboard, articles (+editor), approvals, media, e-paper, categories,
                             users (+verification), payments, activity log, reporter card
   components/
     brand/Logo.tsx          transparent logo — header, footer, menus
@@ -151,6 +189,8 @@ src/
     home/                   BreakingTicker, NewsletterSignup
     media/                  VideoCard, ShortCard, GalleryCard
     video/ShortsFeed.tsx    Shorts player feed (autoplay in view, sound, share)
+    epaper/EditionCover.tsx edition cover (page 1, or a masthead placeholder)
+    seo/JsonLd.tsx          structured data for search engines
     ads/AdSlot.tsx          fixed-size ad placements (house ad until ads are booked)
     layout/                 Header, MainNav, MobileMenu, LanguageSwitch, Footer, TodayDate
     ui/                     Button, Badge, Container, SectionHeading
@@ -161,11 +201,15 @@ src/
   lib/
     i18n/                   locales, URL helpers, interface dictionaries (hi, en)
     navigation.ts           site sections
-    site.ts                 site settings (social links etc. → DB in Step 7)
+    site.ts                 site settings: social links, contact details
     format.ts               IST date formatting
     data/home.ts            homepage data (stories from data/news.ts)
     data/news.ts            articles, lists, related, trending, categories (database or demo)
     data/videos.ts          videos and Shorts (database or demo)
+    data/epaper.ts          e-paper editions (database or demo)
+    data/sitemap.ts         sitemap entries (database or demo)
+    seo.ts                  page metadata: canonical, hreflang, Open Graph, indexing switch
+    page-check.ts           does a story/video/edition exist? (proxy uses it for real 404s)
     routes.ts               known sections/categories (proxy returns real 404 for others)
     video.ts                YouTube link helpers
     admin/                  permissions, i18n (hi/en panel text), backend interface, demo + Supabase backends, demo seed
@@ -177,6 +221,8 @@ src/
     mock/                   demo content for the public site (replaced by the database in Step 7)
   types/                    article model (media items + body blocks), card shapes
 supabase/                   migrations/ (database schema), tests/db.test.mjs
+scripts/                    make-demo-epaper.mjs (demo PDF)
+public/demo/                demo e-paper PDF
 public/brand/               astra-logo.png (trimmed), astra-logo-original.png, astra-logo-cinematic.jpg
 ```
 

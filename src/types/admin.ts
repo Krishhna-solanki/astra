@@ -148,10 +148,10 @@ export interface ActivityEntry {
   actorId: string;
   /** Short machine-readable action, e.g. "article.publish". */
   action: string;
-  targetType: "article" | "user" | "media" | "category" | "payment" | "video" | "system";
+  targetType: "article" | "user" | "media" | "category" | "payment" | "video" | "epaper" | "system";
   targetId?: string;
   /** Facts for the message (title, name …); the text is built per language when shown. */
-  details: { title?: string; name?: string; total?: number; role?: string };
+  details: { title?: string; name?: string; total?: number; role?: string; date?: string };
 }
 
 /** Reporter-card billing. GST is added on top only when a GSTIN is set (it cannot be collected without one). */
@@ -194,6 +194,22 @@ export interface AdminVideo {
   publishedAt?: string;
 }
 
+/** One e-paper edition (one per date). The PDF is on Cloudinary; only its link is stored. */
+export interface AdminEpaper {
+  id: string;
+  /** YYYY-MM-DD — also its address (/epaper/<date>). */
+  date: string;
+  status: VideoStatus;
+  pdfUrl: string;
+  pages: number;
+  hi: { title: string };
+  en: { title: string };
+  authorId: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
 export interface AdminState {
   version: number;
   sessionUserId: string | null;
@@ -202,6 +218,8 @@ export interface AdminState {
   media: LibraryMedia[];
   /** Videos and Shorts (only loaded for people who manage them). */
   videos: AdminVideo[];
+  /** E-paper editions (only loaded for people who manage media). */
+  epapers: AdminEpaper[];
   categories: AdminCategory[];
   payments: Payment[];
   activity: ActivityEntry[];

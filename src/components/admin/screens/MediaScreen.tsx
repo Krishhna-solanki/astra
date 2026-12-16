@@ -142,7 +142,7 @@ export function MediaScreen() {
                       label={M.uploadCta}
                       onUploaded={async (m, file) => {
                         const name = (uploadTitle.trim() || file.name.replace(/\.[^.]+$/, "")).slice(0, 120);
-                        if (await run(() => backend.addLibraryMedia({ type: m.type, source: m.source, url: m.url, title: name }), M.uploaded)) setUploadTitle("");
+                        if (await run(() => backend.addLibraryMedia({ type: m.type === "video" ? "video" : "image", source: m.source, url: m.url, title: name }), M.uploaded)) setUploadTitle("");
                       }}
                     />
                     <p className="text-xs text-silver-600">{M.uploadLimits}</p>

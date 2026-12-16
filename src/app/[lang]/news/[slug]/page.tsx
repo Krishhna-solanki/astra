@@ -15,6 +15,24 @@ import { getArticle, getArticleSlugs, getRelated, getTrending } from "@/lib/data
 import { formatDateTime } from "@/lib/format";
 import { hasLocale, localizePath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { absoluteUrl, pageMetadata, publisherJsonLd } from "@/lib/seo";
+import type { Article } from "@/types/article";
+import type { Locale } from "@/lib/i18n/config";
+
+/** Languages the story is really written in (English only when its English text exists). */
+async function storyLanguages(slug: string): Promise<Locale[]> {
+  const en = await getArticle(slug, "en");
+  return en?.lang === "en" ? ["hi", "en"] : ["hi"];
+}
+
+/** Photo for share previews and Google: the cover photo, or the video's poster. */
+function shareImage(article: Article) {
+  const c = article.cover;
+  if (!c) return undefined;
+  const url = c.type === "image" ? c.url : c.thumbnail;
+  return url ? { url, alt: c.alt ?? article.title } : undefined;
+}
 
 /** Pre-renders the newest stories; others render on their first visit and are then cached. */
 export async function generateStaticParams() {
@@ -26,8 +44,20 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/news/[slug
   if (!hasLocale(lang)) return {};
   const article = await getArticle(slug, lang);
   if (!article) return {};
-  // Full SEO (canonical, hreflang, Open Graph, NewsArticle schema) is Step 9.
-  return { title: article.title, description: article.subtitle ?? article.excerpt };
+  return pageMetadata({
+    locale: lang,
+    path: `/news/${slug}`,
+    title: article.title,
+    description: article.subtitle || article.excerpt || article.card.excerpt,
+    languages: await storyLanguages(slug),
+    image: shareImage(article),
+    type: "article",
+    publishedTime: article.publishedAt,
+    modifiedTime: article.updatedAt ?? article.publishedAt,
+    section: article.category.name,
+    tags: article.tags,
+    authors: [article.reporter.name],
+  });
 }
 
 export default async function ArticlePage({ params }: PageProps<"/[lang]/news/[slug]">) {
@@ -43,8 +73,29 @@ export default async function ArticlePage({ params }: PageProps<"/[lang]/news/[s
   const categoryHref = localizePath(article.lang, `/${article.category.slug}`);
   const initials = article.reporter.name.slice(0, 1);
 
+  const image = shareImage(article);
+  const pageUrl = absoluteUrl(localizePath(article.lang, `/news/${article.slug}`));
+
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "NewsArticle",
+          mainEntityOfPage: { "@type": "WebPage", "@id": pageUrl },
+          url: pageUrl,
+          headline: article.title.slice(0, 110),
+          description: article.subtitle || article.excerpt || undefined,
+          image: image ? [absoluteUrl(image.url)] : undefined,
+          datePublished: article.publishedAt,
+          dateModified: article.updatedAt ?? article.publishedAt,
+          inLanguage: article.lang === "en" ? "en-IN" : "hi-IN",
+          articleSection: article.category.name,
+          keywords: article.tags.length ? article.tags.join(", ") : undefined,
+          author: [{ "@type": "Person", name: article.reporter.name }],
+          publisher: publisherJsonLd(),
+        }}
+      />
       <Container className="grid gap-10 py-6 lg:grid-cols-12 lg:py-10">
         <article lang={article.lang} className="min-w-0 lg:col-span-8">
           <Breadcrumbs

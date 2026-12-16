@@ -338,7 +338,7 @@ export function MediaManager({
             </Button>
           </div>
           <div className="mt-2 max-w-md">
-            <UploadButton onUploaded={(m) => add({ type: m.type, source: m.source, url: m.url, thumbnail: m.thumbnail })} />
+            <UploadButton onUploaded={(m) => add({ type: m.type === "video" ? "video" : "image", source: m.source, url: m.url, thumbnail: m.thumbnail })} />
           </div>
           <p className="mt-2 text-xs text-silver-600">{M.uploadLimits}</p>
         </div>
